@@ -56,6 +56,10 @@ return {
     { keys = ":Session marks<CR>" },
     { wait = [[_G.preview_win() ~= nil]], note = "the kit menu, with a preview" },
     {
+      expect = [[vim.api.nvim_get_option_value("winhighlight", { win = _G.preview_win() }):find("Kit", 1, true)]],
+      note = "the preview is themed by ui.kit (UX live checklist T1-8)",
+    },
+    {
       expect = [[(function()
         local p = vim.api.nvim_win_get_position(_G.preview_win())
         local l = vim.api.nvim_win_get_position(0)
@@ -125,6 +129,25 @@ return {
       note = "a click into another window moves the focus there",
     },
     { wait = [[#_G.floats() == 0]], note = "the menu closes" },
+
+    -- T1-8 of the UX live checklist (2026-09-29; task ALL/blaetter-fuer-die-ux-live-checkliste-8-bloecke): the
+    -- preview follows a kit preset switch
+    { lua = [[require("ui.bindings.usrcmds").setup()]], note = "ui.nvim's :UI commands" },
+    { keys = ":UI kit-preset hacker<CR>" },
+    { keys = ":Session marks<CR>" },
+    { wait = [[_G.preview_win() ~= nil]] },
+    {
+      expect = [[(function()
+        local b = vim.api.nvim_win_get_config(_G.preview_win()).border
+        local first = type(b) == "table" and b[1]
+        if type(first) == "table" then first = first[1] end
+        return first == "+"
+      end)()]],
+      note = "T1-8: under hacker the preview has the ASCII border",
+    },
+    { hl = { text = "line 1", bg = "#060a06" }, note = "T1-8: and the preset's black" },
+    { keys = "q" },
+    { wait = [[#_G.floats() == 0]] },
 
     { keys = ":Session marks menu snacks<CR>" },
     { wait = [[vim.bo.filetype == "sessions-marks"]], note = "not installed: the edit menu" },
