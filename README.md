@@ -25,12 +25,9 @@
 
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/sessions/) on the site.
 
-Branch- and project-aware Neovim sessions. The session name resolves from the
-project root and the current git branch, so switching branches restores a
-different workspace and you never have to name anything. Built on Neovim's own
-`:mksession` and `:source`, not around them. Optionally also a mark list —
-files jumped to by number, with pins and remembered cursor positions — for
-the handful of files you want one keypress away in every project.
+Neovim sessions per project and git branch: the name comes from the project root
+and the branch, so switching branches restores another workspace. Built on
+`:mksession`/`:source`; optionally a numbered list of marked files.
 
 ---
 
