@@ -1,9 +1,8 @@
 # Workflow — using sessions.nvim day to day
 
-Every feature here is documented on its own in `docs/FEATURES.md`. This is
-the different question: how saving, loading, and the branch-aware naming
-actually combine once you stop thinking about them and just switch
-branches or projects.
+Every feature here is documented on its own in `docs/FEATURES.md`. This page
+shows how saving, loading and the branch-aware naming work together when
+switching branches or projects.
 
 ## The steady-state loop needs nothing from you
 
