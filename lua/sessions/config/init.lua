@@ -112,7 +112,7 @@ local KNOWN = {
     -- `delete` and `rename` have no keymap"): they must stay recognized here
     -- so validate() does not strip them from `clean.keymaps` before
     -- bindings/keymaps' own UNMAPPABLE table gets a chance to explain why,
-    -- which is the whole point of that table existing.
+    -- which is the point of that table existing.
     delete = true,
     rename = true,
   },
@@ -301,7 +301,7 @@ local cfg = require("lib.lua.config").new(DEFAULTS, {
 
     -- Inject Windows %TEMP% into the blacklist automatically.
     --
-    -- Both spellings, and that is the whole point: on Windows $TEMP is the 8.3
+    -- Both spellings, and that is the point: on Windows $TEMP is the 8.3
     -- short form (`C:/Users/STEFAN~1/...`) for any profile name over eight
     -- characters, while a buffer opened through a resolved path -- which is what
     -- fs_realpath, an LSP or a picker hands you -- carries the long one. The
