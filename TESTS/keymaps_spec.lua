@@ -115,7 +115,7 @@ return function(H)
   H.eq(added[1].prefix, "gW", "under the prefix the configured keys share")
   H.eq(added[1].group, "Session", "labelled with the plugin's name")
 
-  -- No shared prefix -> no group: there is nothing honest to label.
+  -- No shared prefix -> no group: there is nothing accurate to label.
   added = {}
   keymaps.attach({ save = "gZs", load = "<F12>" }, true)
   H.eq(#added, 0, "unrelated keys get no group label")
