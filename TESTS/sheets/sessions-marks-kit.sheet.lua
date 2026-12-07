@@ -1,5 +1,5 @@
 -- Live check: section 16 of ALL/manual-test-checklists/sessions.md: the kit menu of ui.nvim, for real, and the fallback
--- when a named picker is not installed. Snacks, Telescope and fzf-lua themselves are in `manual`.
+-- when a named picker is not installed. Snacks, Telescope and fzf-lua themselves: sessions-marks-menu-live.
 return {
   id = "sessions.marks-kit",
   feature = "sessions.marks",
@@ -166,7 +166,5 @@ return {
     { wait = [[vim.bo.filetype ~= "sessions-marks"]] },
   },
   judge = { "the kit menu's list and preview read well" },
-  manual = {
-    "with Snacks, Telescope and fzf-lua installed: :Session marks menu snacks|telescope|fzf show the list with a preview",
-  },
+  -- Snacks, Telescope and fzf-lua themselves: sessions-marks-menu-live, where they are installed.
 }

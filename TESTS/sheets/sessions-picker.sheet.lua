@@ -1,5 +1,5 @@
 -- Live check: section 4 of ALL/manual-test-checklists/sessions.md. Neither Snacks nor Telescope runs on CI: a stand-in
--- for Snacks.picker takes what :SessionLoad hands over and plays its actions back. The real pickers are in `manual`.
+-- for Snacks.picker takes what :SessionLoad hands over and plays its actions back. The real ones: sessions-picker-live.
 return {
   id = "sessions.picker",
   feature = "sessions.picker",
@@ -94,7 +94,5 @@ return {
       note = "gone from the picker's own list, no re-open",
     },
   },
-  manual = {
-    "with real Snacks and Telescope: :SessionLoad shows the list and the preview pane, multi-select works",
-  },
+  -- The real Snacks.picker and Telescope: sessions-picker-live, where they are installed.
 }

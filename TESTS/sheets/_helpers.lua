@@ -414,4 +414,34 @@ function _G.kept(name, value)
   return value
 end
 
+---Put plugins only a `-live` sheet loads (snacks.nvim, telescope.nvim, fzf-lua) on the runtimepath; false when one
+---is missing. Looked up in $<NAME>_DIR, .deps/<name>, a sibling, and what lazy.nvim installed on this machine
+---(stdpath() is the child's sandbox, so that folder comes from the environment).
+---@param ... string  "snacks.nvim", "telescope.nvim"
+---@return boolean
+function M.add_live(...)
+  local data = vim.env.LOCALAPPDATA and (vim.env.LOCALAPPDATA .. "/nvim-data")
+    or "~/.local/share/nvim"
+  for _, name in ipairs({ ... }) do
+    local env = vim.env[(name:upper():gsub("[^%w]", "_")) .. "_DIR"]
+    local hit
+    for _, dir in ipairs({
+      env or "",
+      _G.ROOT .. "/.deps/" .. name,
+      vim.fs.dirname(_G.ROOT) .. "/" .. name,
+      vim.fn.expand(data) .. "/lazy/" .. name,
+    }) do
+      if dir ~= "" and vim.fn.isdirectory(dir .. "/lua") == 1 then
+        hit = vim.fs.normalize(vim.fn.fnamemodify(dir, ":p"))
+        break
+      end
+    end
+    if not hit then
+      return false
+    end
+    vim.opt.rtp:append(hit)
+  end
+  return true
+end
+
 return M
