@@ -11,3 +11,6 @@ doc/tags
 # than the plugin's own code.
 docs/map/
 TESTS/.fixture-*/
+
+# Agent worktrees (marksman reads only .gitignore)
+.claude/worktrees/
