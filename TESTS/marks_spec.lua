@@ -769,6 +769,57 @@ return function(H)
 
   -- restore ---------------------------------------------------------------------
 
+  -- the fzf-lua menu: lines `label<Tab>path`, a pick opens the path, the previewer reads it too ----------------
+  do
+    local captured
+    local real_fzf = package.loaded["fzf-lua"]
+    package.loaded["fzf-lua"] = {
+      fzf_exec = function(menu_lines, opts)
+        captured = { lines = menu_lines, opts = opts }
+      end,
+    }
+    -- fzf-lua's builtin file previewer, as small as the menu needs it: a class to extend
+    local real_builtin = package.loaded["fzf-lua.previewer.builtin"]
+    package.loaded["fzf-lua.previewer.builtin"] = {
+      buffer_or_file = {
+        extend = function(self)
+          return setmetatable({}, { __index = self })
+        end,
+      },
+    }
+    local ok_fzf, err_fzf = pcall(function()
+      vim.cmd("silent! %bwipeout!")
+      marks.add(b)
+      menu.open("fzf")
+      H.ok(captured, "the fzf menu reaches fzf_exec")
+      local line = captured.lines[#captured.lines]
+      H.eq(menu._fzf_path(line), b, "the path behind the label is read back from the menu line")
+      H.eq(menu._fzf_path("no separator"), nil, "a line without one names no file")
+      captured.opts.actions["default"]({ line })
+      H.eq(
+        vim.fs.normalize(vim.api.nvim_buf_get_name(0)),
+        b,
+        "the pick opens the marked file, not an empty name"
+      )
+      local spec = captured.opts.previewer
+      if type(spec) == "table" then
+        local P = spec._new()
+        local entry = P.entry_to_file({}, line)
+        H.eq(entry.path, b, "the previewer previews the marked file")
+        H.eq(entry.line, 1, "at the mark's line")
+      else
+        print(
+          'n/a  fzf-lua.previewer.builtin is not installed here: the previewer falls back to "builtin"'
+        )
+      end
+    end)
+    package.loaded["fzf-lua"] = real_fzf
+    package.loaded["fzf-lua.previewer.builtin"] = real_builtin
+    if not ok_fzf then
+      error(err_fzf, 0)
+    end
+  end
+
   vim.cmd("silent! %bwipeout!")
   config.setup({})
   cleanup()

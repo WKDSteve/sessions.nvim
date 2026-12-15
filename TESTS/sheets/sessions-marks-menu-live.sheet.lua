@@ -1,6 +1,6 @@
 -- Live check with the REAL Snacks.picker, telescope.nvim and fzf-lua (with the fzf program), section 16 of
 -- ALL/manual-test-checklists/sessions.md: `:Session marks menu snacks|telescope|fzf` show the same two marks with
--- their shortened labels and a preview of the file (fzf: the labels; its empty preview is a bug task).
+-- their shortened labels and a preview of the file (fzf too, since sessions.nvim/marks-menue-mit-fzf-zeigt-keine-dateivorschau).
 -- `sessions-marks-kit` checks the kit menu and the fallback on every system. The pickers come from $<NAME>_DIR, .deps, siblings or what lazy.nvim installed; a reported skip without
 -- them. No feature: it runs only where they are installed.
 
@@ -87,10 +87,10 @@ local steps = {
     note = "the labels are shortened paths",
   },
 }
--- fzf: the labels only. Its preview pane stays empty, a bug of its own
--- (sessions.nvim/marks-menue-mit-fzf-zeigt-keine-dateivorschau); the fix turns `false` into `true`.
+-- fzf with its preview as well: the line handed to the previewer is `label<Tab>path`, and the menu's own previewer
+-- reads the path behind the tab (sessions.nvim/marks-menue-mit-fzf-zeigt-keine-dateivorschau).
 local parts =
-  { engine("snacks", 10000, true), engine("telescope", 10000, true), engine("fzf", 30000, false) }
+  { engine("snacks", 10000, true), engine("telescope", 10000, true), engine("fzf", 30000, true) }
 for i_part = 1, #parts do
   local part = parts[i_part]
   for i_step = 1, #part do

@@ -596,18 +596,63 @@ end
 
 ---@internal
 ---@return boolean handled
+---The path behind the tab of an fzf menu line `label<Tab>path`, or nil. The separator was a NUL once, and that
+---failed twice: LuaJIT ends a pattern at an embedded NUL (`line:match("\0(.*)$")` matched the empty string, so a
+---pick named no file), and fzf hands the line to the preview command on its command line, which ends at a NUL
+---(the previewer saw the label only). A tab survives both; a label or a path holds none.
+---Exposed for the spec; not API.
+---@param line string|nil
+---@return string|nil
+function M._fzf_path(line)
+  local at = type(line) == "string" and line:find("\t", 1, true) or nil
+  local p = at and line:sub(at + 1) or nil
+  return p ~= "" and p or nil
+end
+
+---@internal
+---The previewer of the fzf-lua menu. fzf shows the label (`--with-nth=1`) but hands the whole line `label<Tab>path`
+---to the previewer, and fzf-lua's builtin one reads a file name out of the whole line -- under a shortened label
+---there is none, so its pane stayed empty. This one is the builtin file previewer reading the path behind the
+---tab (and the mark's line). An fzf-lua without the previewer class falls back to `"builtin"`.
+---Exposed for the spec; not API.
+---@param at table<string, { row?: integer, col?: integer }> mark position by path
+---@return string|table spec for fzf-lua's `previewer` option
+function M._fzf_previewer(at)
+  local ok, builtin = pcall(require, "fzf-lua.previewer.builtin")
+  local base = ok and type(builtin) == "table" and builtin.buffer_or_file or nil
+  if type(base) ~= "table" or type(base.extend) ~= "function" then
+    return "builtin"
+  end
+  local Marks = base:extend()
+  ---@param entry_str string
+  ---@return table
+  function Marks:entry_to_file(entry_str) -- luacheck: no unused args
+    local p = M._fzf_path(entry_str) or entry_str
+    local pos = at[p] or {}
+    return { path = p, line = pos.row or 1, col = (pos.col or 0) + 1 }
+  end
+  local function ctor()
+    return Marks
+  end
+  -- Both names: fzf-lua merges its builtin previewer's defaults into this table, and those carry a `_new` of their
+  -- own, which it asks before `_ctor`.
+  return { _new = ctor, _ctor = ctor }
+end
+
 local function open_fzf()
   local ok, fzf = pcall(require, "fzf-lua")
   if not ok then
     return false
   end
   local lines = {}
+  local at = {} ---@type table<string, { row?: integer, col?: integer }>
   for i, e in ipairs(entries()) do
-    lines[i] = ("%s\0%s"):format(e.label, e.path)
+    lines[i] = ("%s\t%s"):format(e.label, e.path)
+    at[e.path] = { row = e.row, col = e.col }
   end
   local function act(cmd)
     return function(selected)
-      local p = (selected[1] or ""):match("\0(.*)$")
+      local p = M._fzf_path(selected[1])
       if p then
         open_with(cmd, p)
       end
@@ -615,8 +660,8 @@ local function open_fzf()
   end
   fzf.fzf_exec(lines, {
     prompt = "Marks> ",
-    fzf_opts = { ["--with-nth"] = "1", ["--delimiter"] = "\\x00" },
-    previewer = "builtin",
+    fzf_opts = { ["--with-nth"] = "1", ["--delimiter"] = "\t" },
+    previewer = M._fzf_previewer(at),
     actions = {
       ["default"] = act("edit"),
       ["ctrl-x"] = act("split"),
