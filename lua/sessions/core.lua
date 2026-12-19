@@ -94,7 +94,8 @@ local function ensure_dir(dir)
   if is_dir(dir) then
     return true, nil
   end
-  local ok, err = pcall(fn.mkdir, dir, "p")
+  -- Returns `ok, err` instead of raising, unlike `fn.mkdir`.
+  local ok, err = require("lib.nvim.fs.mkdirp")(dir)
   if not ok then
     return false, tostring(err)
   end
