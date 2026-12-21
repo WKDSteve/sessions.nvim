@@ -94,7 +94,7 @@ require("sessions").setup({
   restore_tree = true,
 
   -- Reopen casedesk.nvim's reading copies (`:Log view`) that were shown in a
-  -- window: the log, the time column and the time range, from a
+  -- window: the log, the time column, the time range and the filter, from a
   -- `.{name}.logviews.json` sidecar (full sessions only). A no-op without
   -- casedesk.nvim; a log that is gone is skipped (see docs/FEATURES.md).
   restore_logviews = true,

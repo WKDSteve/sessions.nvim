@@ -1,6 +1,6 @@
 ---@module 'sessions.logviews'
 --- Persist and reopen the open reading copies of casedesk.nvim (`:Log view`):
---- which log, the time column and the time range.
+--- which log, the time column, the time range and the filter stack.
 ---
 --- The copies are `nofile` scratch buffers: `:mksession` cannot write them and
 --- the save's wipe closes them. So they are read BEFORE that wipe
@@ -8,6 +8,9 @@
 --- the session file (the convention of `sessions.pins`), and opened again after
 --- a load. "Open" means shown in a window: a copy closed with `q` stays hidden
 --- and is not brought back.
+---
+--- A casedesk.nvim without `OpenOpts.filter` ignores the filter: the copy
+--- opens unfiltered, nothing is reported.
 ---
 --- Soft dependency on casedesk.nvim: nothing is read unless casedesk's reading
 --- copy is loaded already (no copy can exist otherwise), and nothing is opened
@@ -25,6 +28,10 @@ local M = {}
 --- At most this many reading copies are saved and reopened.
 M.MAX_VIEWS = 16
 
+--- At most this many filter clauses, each term at most this many bytes.
+M.MAX_CLAUSES = 32
+local MAX_TERM = 500
+
 --- Longest time text read back (casedesk's own cap for a range text).
 local MAX_TIME_TEXT = 80
 
@@ -34,6 +41,7 @@ local MAX_TIME_TEXT = 80
 ---@field from? string  Start of the time range
 ---@field to? string    End of the time range
 ---@field range_tz? string  The clock `from`/`to` are on, when it is not `tz`
+---@field filter? { field: string, mode: string, term: string, negate: boolean }[]  The filter stack
 
 ---@internal
 ---@param session_path string
@@ -56,6 +64,33 @@ local function time_text(value)
 end
 
 ---@internal
+---The clauses of a filter stack that are clauses, or nil when there are none.
+---@param value any
+---@return { field: string, mode: string, term: string, negate: boolean }[]|nil
+local function clean_filter(value)
+  if type(value) ~= "table" then
+    return nil
+  end
+  local out = {}
+  for _, c in ipairs(value) do
+    if #out >= M.MAX_CLAUSES then
+      break
+    end
+    if
+      type(c) == "table"
+      and type(c.field) == "string"
+      and #c.field <= 32
+      and type(c.term) == "string"
+      and #c.term <= MAX_TERM
+      and (c.mode == "substr" or c.mode == "regex")
+    then
+      out[#out + 1] = { field = c.field, mode = c.mode, term = c.term, negate = c.negate == true }
+    end
+  end
+  return #out > 0 and out or nil
+end
+
+---@internal
 ---The fields of one entry that are safe to hand on, or nil when its path is
 ---none. A backtick is refused: casedesk expands the path (`expand()`), which
 ---would run what stands between two of them.
@@ -74,6 +109,7 @@ local function clean(raw)
     from = time_text(raw.from),
     to = time_text(raw.to),
     range_tz = time_text(raw.range_tz),
+    filter = clean_filter(raw.filter),
   }
 end
 
@@ -148,6 +184,7 @@ function M.apply(views)
         from = entry.from,
         to = entry.to,
         range_tz = entry.range_tz,
+        filter = entry.filter,
       })
       if done and buf then
         opened = opened + 1

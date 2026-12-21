@@ -118,6 +118,10 @@ return function(H)
   H.eq(by_path[log].from, "2026-03-02 23:00:00.000")
   H.eq(by_path[log].to, "2026-03-03 00:00:00.000")
   H.eq(by_path[log].range_tz, "original")
+  H.eq(#by_path[log].filter, 1, "the filter stack comes back with it")
+  H.eq(by_path[log].filter[1].field, "text")
+  H.eq(by_path[log].filter[1].term, "x")
+  H.eq(by_path[other].filter, nil)
   H.eq(by_path[other].tz, "original")
   H.eq(by_path[other].from, nil)
 
@@ -155,6 +159,23 @@ return function(H)
   )
   H.eq(opened[1].tz, nil)
   H.eq(opened[1].from, nil)
+
+  opened = {}
+  logviews.apply({
+    {
+      path = log,
+      filter = {
+        { field = "level", mode = "regex", term = "err", negate = true },
+        { field = "text", mode = "nonsense", term = "x" },
+        { field = "text", mode = "substr", term = string.rep("a", 600) },
+        "junk",
+      },
+    },
+    { path = other, filter = "text" },
+  })
+  H.eq(#opened[1].filter, 1, "only the clauses that are clauses")
+  H.eq(opened[1].filter[1].negate, true)
+  H.eq(opened[2].filter, nil)
 
   -- without casedesk's :Log nothing happens -----------------------------------
   api.nvim_del_user_command("Log")

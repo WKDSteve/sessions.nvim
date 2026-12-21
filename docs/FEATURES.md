@@ -239,8 +239,9 @@ its `session` feature off, or the two restore over each other.
 A reading copy of a log (`:Log view`) is a scratch buffer, which `:mksession`
 cannot write and the clean save closes. Before that wipe sessions.nvim notes
 every copy shown in a split (hidden copies, closed with `q`, and floating ones
-are not "open"): the log, the time column (`tz`) and the time range, written as
-casedesk names them with `view.session_state`. A load opens them again, after the
+are not "open"): the log, the time column (`tz`), the time range and the filter
+stack, written as casedesk names them with `view.session_state` (a casedesk.nvim
+without `OpenOpts.filter` opens the copy unfiltered). A load opens them again, after the
 tree, each in the split casedesk opens them in; a `:Session save` in the middle
 of work brings back what it closed. The window that had the focus keeps it.
 
