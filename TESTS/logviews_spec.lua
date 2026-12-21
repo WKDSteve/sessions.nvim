@@ -64,7 +64,7 @@ return function(H)
   local restore_ui = H.stub("casedesk.ui.log_view", {
     open_log = function(path, opts)
       opened[#opened + 1] = vim.tbl_extend("error", { path = path }, opts or {})
-      return reading_copy({ path = path, tz = opts and opts.tz })
+      return reading_copy(vim.tbl_extend("error", { path = path }, opts or {}))
     end,
   })
   api.nvim_create_user_command("Log", function() end, { nargs = "*" })
@@ -104,6 +104,16 @@ return function(H)
   H.eq(#data.views, 2, "the copies shown in a split, not the hidden or floating one")
   H.eq(#opened, 2, "a save in the middle of work opens them again")
   H.eq(api.nvim_get_current_win(), before, "and leaves the cursor where it was")
+
+  -- the cursor in a copy comes back with it -----------------------------------
+  local copy_win = vim.fn.win_findbuf(vim.iter(api.nvim_list_bufs()):find(function(b)
+    return states[b] and states[b].path == log and vim.fn.bufwinid(b) ~= -1
+  end))[1]
+  api.nvim_set_current_win(copy_win)
+  opened = {}
+  H.ok(core.save("alpha"))
+  H.eq(states[api.nvim_get_current_buf()].path, log, "the cursor is in the reopened copy")
+  vim.cmd("wincmd t")
 
   -- load ----------------------------------------------------------------------
   vim.cmd("silent! only")

@@ -42,6 +42,7 @@ local MAX_TIME_TEXT = 80
 ---@field to? string    End of the time range
 ---@field range_tz? string  The clock `from`/`to` are on, when it is not `tz`
 ---@field filter? { field: string, mode: string, term: string, negate: boolean }[]  The filter stack
+---@field focus? boolean  The cursor was in this copy
 
 ---@internal
 ---@param session_path string
@@ -110,6 +111,7 @@ local function clean(raw)
     to = time_text(raw.to),
     range_tz = time_text(raw.range_tz),
     filter = clean_filter(raw.filter),
+    focus = raw.focus == true or nil,
   }
 end
 
@@ -122,6 +124,7 @@ function M.capture()
     return nil
   end
   local out, seen = {}, {}
+  local current = api.nvim_get_current_win()
   for _, tab in ipairs(api.nvim_list_tabpages()) do
     for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
       local buf = api.nvim_win_get_buf(win)
@@ -130,6 +133,7 @@ function M.capture()
         local ok, state = pcall(view.session_state, buf)
         local entry = ok and clean(state) or nil
         if entry and #out < M.MAX_VIEWS then
+          entry.focus = win == current or nil
           out[#out + 1] = entry
         end
       end
@@ -163,7 +167,8 @@ local function exists(path)
 end
 
 ---Open every entry of `views` again. A log that is gone is skipped silently;
----without casedesk's `:Log` nothing happens. The current window stays current.
+---without casedesk's `:Log` nothing happens. The current window stays current,
+---unless the cursor was in one of the copies: that one gets it back.
 ---@param views Sessions.LogView[]|nil
 ---@return integer opened
 function M.apply(views)
@@ -175,6 +180,7 @@ function M.apply(views)
     return 0
   end
   local win = api.nvim_get_current_win()
+  local focused ---@type integer|nil
   local opened = 0
   for i = 1, math.min(#views, M.MAX_VIEWS) do
     local entry = clean(views[i])
@@ -188,11 +194,16 @@ function M.apply(views)
       })
       if done and buf then
         opened = opened + 1
+        focused = entry.focus and buf or focused
       end
       if api.nvim_win_is_valid(win) then
         api.nvim_set_current_win(win)
       end
     end
+  end
+  local back = focused and fn.bufwinid(focused) or -1
+  if back ~= -1 then
+    api.nvim_set_current_win(back)
   end
   return opened
 end

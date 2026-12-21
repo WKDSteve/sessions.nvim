@@ -243,7 +243,8 @@ are not "open"): the log, the time column (`tz`), the time range and the filter
 stack, written as casedesk names them with `view.session_state` (a casedesk.nvim
 without `OpenOpts.filter` opens the copy unfiltered). A load opens them again, after the
 tree, each in the split casedesk opens them in; a `:Session save` in the middle
-of work brings back what it closed. The window that had the focus keeps it.
+of work brings back what it closed. The window that had the focus keeps it, and
+so does a reading copy that had it.
 
 A log that is gone is skipped silently. Without casedesk.nvim (its `:Log`
 command, or a version without `view.session_state`) nothing is written and
