@@ -115,6 +115,15 @@ local function clean(raw)
   }
 end
 
+---@internal
+---@param path string
+---@return boolean  the file (the archive, for a member of one) is there
+local function exists(path)
+  local archive = path:match("^(.-)::")
+  local stat = uv.fs_stat(archive or path)
+  return stat ~= nil and stat.type == "file"
+end
+
 ---What the reading copies shown right now would need to be opened again, or
 ---nil when there is none. Call it before anything closes them.
 ---@return Sessions.LogView[]|nil
@@ -132,7 +141,7 @@ function M.capture()
         seen[buf] = true
         local ok, state = pcall(view.session_state, buf)
         local entry = ok and clean(state) or nil
-        if entry and #out < M.MAX_VIEWS then
+        if entry and #out < M.MAX_VIEWS and exists(entry.path) then
           entry.focus = win == current or nil
           out[#out + 1] = entry
         end
@@ -155,15 +164,6 @@ function M.save(session_path, views)
     return false
   end
   return require("sessions.util.sidecar").write(path, { views = views })
-end
-
----@internal
----@param path string
----@return boolean  the file (the archive, for a member of one) is there
-local function exists(path)
-  local archive = path:match("^(.-)::")
-  local stat = uv.fs_stat(archive or path)
-  return stat ~= nil and stat.type == "file"
 end
 
 ---Open every entry of `views` again. A log that is gone is skipped silently;

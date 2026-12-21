@@ -97,11 +97,16 @@ return function(H)
   vim.bo[float].buftype = "nofile"
   states[float] = { path = real, tz = "original" }
   api.nvim_open_win(float, false, { relative = "editor", row = 1, col = 1, width = 5, height = 1 })
+  reading_copy({ path = dir .. "/never-there.log", tz = "utc" })
   opened = {}
   local before = api.nvim_get_current_win()
   H.ok(core.save("alpha"))
   local data = require("lib.nvim.fs.json").read(sidecar)
-  H.eq(#data.views, 2, "the copies shown in a split, not the hidden or floating one")
+  H.eq(
+    #data.views,
+    2,
+    "the copies shown in a split over a file, not the hidden, floating or gone one"
+  )
   H.eq(#opened, 2, "a save in the middle of work opens them again")
   H.eq(api.nvim_get_current_win(), before, "and leaves the cursor where it was")
 
