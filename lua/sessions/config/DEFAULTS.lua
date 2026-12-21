@@ -57,6 +57,9 @@ return {
   -- written) without filetree.nvim, with another tree plugin behind it, or
   -- when the tree is closed at the time of the save. See sessions.treeview.
   restore_tree = true,
+  -- Reopen casedesk.nvim's reading copies (`:Log view`) shown in a window: log, time column and time
+  -- range, from the `.<name>.logviews.json` sidecar. A no-op without casedesk.nvim.
+  restore_logviews = true,
   -- A sign in a tree view on every pinned file (a default or a pin of the
   -- marks): the decorator `pin` at lib.nvim.tree.registry, read by the own
   -- tree of filetree.nvim. true: registered; { sign = "<one cell>" }: with

@@ -77,6 +77,7 @@ local KNOWN = {
   restore_buffer_order = true,
   restore_pinned_buffers = true,
   restore_tree = true,
+  restore_logviews = true,
   tree = true,
   notify_title = true,
   hooks = {

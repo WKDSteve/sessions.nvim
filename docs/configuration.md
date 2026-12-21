@@ -93,6 +93,12 @@ require("sessions").setup({
   -- yet, leave that feature off (see docs/FEATURES.md).
   restore_tree = true,
 
+  -- Reopen casedesk.nvim's reading copies (`:Log view`) that were shown in a
+  -- window: the log, the time column and the time range, from a
+  -- `.{name}.logviews.json` sidecar (full sessions only). A no-op without
+  -- casedesk.nvim; a log that is gone is skipped (see docs/FEATURES.md).
+  restore_logviews = true,
+
   -- A sign in a tree view on every default and pin of the marks (the
   -- decorator `pin` at lib.nvim.tree.registry, read by filetree.nvim's own
   -- tree). true = registered; { sign = "<one cell>" } = another sign than

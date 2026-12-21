@@ -575,17 +575,20 @@ end
 ---What the tree showed when the exit autosave closed it, for the exit snapshot that follows it.
 ---@type Sessions.TreeState|nil
 local exit_tree_state = nil
+---@type Sessions.LogView[]|nil  the same for casedesk's reading copies
+local exit_log_views = nil
 
 ---@internal
 ---`M.save` without what comes after it. `on_tree` is handed what the tree showed before the wipe
----closed it (nil: no tree).
+---closed it (nil: no tree). `on_views` likewise for casedesk's reading copies.
 ---@param name string|nil
 ---@param opts? { snapshot?: boolean, autosave?: boolean }
 ---@param on_tree fun(state: Sessions.TreeState|nil)
+---@param on_views fun(views: Sessions.LogView[]|nil)
 ---@return boolean ok
 ---@return string|nil path_or_err
 ---@return string[]|nil stale
-local function save_session(name, opts, on_tree)
+local function save_session(name, opts, on_tree, on_views)
   local cfg = require("sessions.config").cfg
   local snapshot = opts and opts.snapshot or false
   apply_sessionoptions()
@@ -606,6 +609,16 @@ local function save_session(name, opts, on_tree)
     exit_tree_state = tree_state
   end
   on_tree(tree_state)
+  -- The reading copies are `nofile` too: read them before the wipe, kept for the snapshot like the tree.
+  local log_views = cfg.restore_logviews and require("sessions.logviews").capture() or nil
+  local views_from_autosave = exit_log_views
+  exit_log_views = nil
+  if snapshot and log_views == nil and cfg.restore_logviews then
+    log_views = views_from_autosave
+  elseif opts and opts.autosave then
+    exit_log_views = log_views
+  end
+  on_views(log_views)
   wipe_blacklisted()
   local stale = wipe_stale()
 
@@ -682,6 +695,13 @@ local function save_session(name, opts, on_tree)
     end
   end
 
+  if cfg.restore_logviews then
+    local _, views_err = require("sessions.logviews").save(si.path, log_views)
+    if views_err then
+      warn_sidecar("reading-copy", views_err)
+    end
+  end
+
   if cfg.hooks.on_save and not snapshot then
     pcall(cfg.hooks.on_save, si.name, si.path)
   end
@@ -704,12 +724,19 @@ function M.save(name, opts)
   -- returned (an early "no file buffer open" has closed it just the same).
   ---@type Sessions.TreeState|nil
   local tree_state = nil
+  ---@type Sessions.LogView[]|nil
+  local log_views = nil
   local ok, path_or_err, stale = save_session(name, opts, function(state)
     tree_state = state
+  end, function(views)
+    log_views = views
   end)
   local leaving = vim.v.exiting ~= vim.NIL or (opts ~= nil and (opts.autosave or opts.snapshot))
   if tree_state and not leaving then
     pcall(require("sessions.treeview").apply, tree_state)
+  end
+  if log_views and not leaving then
+    pcall(require("sessions.logviews").apply, log_views)
   end
   return ok, path_or_err, stale
 end
@@ -868,6 +895,11 @@ function M.load(name)
     pcall(require("sessions.treeview").restore, si.path)
   end
 
+  -- After the tree: casedesk's reading copies open in splits of their own.
+  if cfg.restore_logviews then
+    pcall(require("sessions.logviews").restore, si.path)
+  end
+
   if cfg.hooks.on_load then
     pcall(cfg.hooks.on_load, si.name, si.path)
   end
@@ -994,6 +1026,7 @@ function M.delete(name)
   require("sessions.buforder").delete(path)
   require("sessions.pins").delete(path)
   require("sessions.treeview").delete(path)
+  require("sessions.logviews").delete(path)
   if _current == name then
     _current = nil
   end
@@ -1025,6 +1058,7 @@ function M.rename(old_name, new_name)
   require("sessions.buforder").rename(old_path, new_path)
   require("sessions.pins").rename(old_path, new_path)
   require("sessions.treeview").rename(old_path, new_path)
+  require("sessions.logviews").rename(old_path, new_path)
   if _current == old_name then
     _current = new_name
   end

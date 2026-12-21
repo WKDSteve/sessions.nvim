@@ -234,6 +234,26 @@ its `session` feature off, or the two restore over each other.
 - **Config:** `opts.restore_tree` (default `true`)
 - **Dependency:** filetree.nvim on its own tree (soft: a no-op without it, and with another tree plugin behind it)
 
+## casedesk.nvim's reading copies come back
+
+A reading copy of a log (`:Log view`) is a scratch buffer, which `:mksession`
+cannot write and the clean save closes. Before that wipe sessions.nvim notes
+every copy shown in a split (hidden copies, closed with `q`, and floating ones
+are not "open"): the log, the time column (`tz`) and the time range, written as
+casedesk names them with `view.session_state`. A load opens them again, after the
+tree, each in the split casedesk opens them in; a `:Session save` in the middle
+of work brings back what it closed. The window that had the focus keeps it.
+
+A log that is gone is skipped silently. Without casedesk.nvim (its `:Log`
+command, or a version without `view.session_state`) nothing is written and
+nothing is opened. Full sessions only, not tab snapshots; a merged view
+(`:Case log merge`) has no single file and is not noted. The sidecar is checked
+before anything reaches casedesk.
+
+- **Module:** `lua/sessions/logviews.lua`, sidecar `.{name}.logviews.json`
+- **Config:** `opts.restore_logviews` (default `true`)
+- **Dependency:** casedesk.nvim (soft)
+
 ## A sign in the tree on pinned files
 
 A default or a pin of the [marks](#marks) carries a sign in the first cell of
