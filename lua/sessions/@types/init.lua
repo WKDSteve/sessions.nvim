@@ -189,6 +189,12 @@
 ---@field anchor?            "bottom-left"|"bottom-right"|"top-left"|"top-right"
 ---@field shape?             Sessions.Chip.Shape
 ---@field color?             Sessions.Chip.Color|nil
+---@field dock?              boolean                  See `Sessions.Chip.Config.dock`
+---@field track_mode?        boolean                  See `Sessions.Chip.Config.track_mode`
+---@field row_offset?        integer|nil              See `Sessions.Chip.Config.row_offset`
+---@field col_offset?        integer|nil              See `Sessions.Chip.Config.col_offset`
+---@field min_width?         integer|nil              See `Sessions.Chip.Config.min_width`
+---@field text?              Sessions.Chip.TextConfig|Sessions.Chip.TextPreset See `Sessions.Chip.Config.text`
 ---@field timeout_ms?        integer|false
 ---@field pulse?             boolean
 ---@field pulse_color?       Sessions.Chip.Color|nil
