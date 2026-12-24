@@ -4,6 +4,7 @@
 --- :LastSession convenience command (see below).
 
 local composer = require("lib.nvim.bindings.usercmd.composer")
+local lib_git = require("lib.nvim.git")
 
 ---@class SessionsBindingsUsercmds
 local M = {}
@@ -779,7 +780,8 @@ function M.toggle_track(name)
     return
   end
 
-  vim.system({ "git", "ls-files", "-v", "--", spec }, { cwd = git_root, text = true }, function(ls)
+  -- through lib.nvim: a call that only reads starts no program the repository's own configuration names
+  lib_git.run_async({ "ls-files", "-v", "--", spec }, { dir = git_root }, function(ls)
     local skipped = ((ls.stdout or ""):match("^S")) ~= nil
     local toggle_args = skipped and { "git", "update-index", "--no-skip-worktree", "--", file }
       or { "git", "update-index", "--skip-worktree", "--", file }
