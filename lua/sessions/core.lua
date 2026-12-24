@@ -1248,6 +1248,8 @@ function M.delete(name)
   require("sessions.pins").delete(path)
   require("sessions.treeview").delete(path)
   require("sessions.logviews").delete(path)
+  -- Not an error when it fails: a name without a file is passed over by a bare load.
+  require("sessions.state").forget(cfg, name)
   if _current == name then
     _current = nil
   end

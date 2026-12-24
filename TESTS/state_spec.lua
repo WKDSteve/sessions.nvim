@@ -54,6 +54,14 @@ return function(H)
   end
 
   -- Unwritable root -----------------------------------------------------------
+  -- A deleted session is forgotten, and only that one ----------------------------
+  state.set_last_loaded(cfg, "alpha")
+  H.ok(state.forget(cfg, "beta"))
+  H.eq(state.read(cfg).last_loaded, "alpha", "another name is not forgotten")
+  H.ok(state.forget(cfg, "alpha"))
+  H.eq(state.read(cfg).last_loaded, nil, "the deleted one is")
+  H.eq(H.read(path):gsub("%s", ""), "{}", "and the file is an object as before")
+
   -- `set_last_loaded` runs at the end of every save/load. A root that cannot
   -- be written (here: a path whose parent is a file) may fail, but not raise,
   -- or an otherwise successful save would report an error.
