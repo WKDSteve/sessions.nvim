@@ -746,7 +746,7 @@ function M.open_file(cmd, path)
   then
     return
   end
-  vim.cmd(cmd .. " " .. vim.fn.fnameescape(path))
+  require("lib.nvim.buffer.open_literal")(path, { cmd = cmd })
 end
 
 ---Open entry `n` in the current window, cursor at its remembered position.
