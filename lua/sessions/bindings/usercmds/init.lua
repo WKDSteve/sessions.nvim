@@ -746,6 +746,8 @@ function M.toggle_track(name)
   -- `vim.system():wait()` / `vim.fn.system()`, which froze the UI for the
   -- duration of two process spawns. They are now chained via vim.system()
   -- callbacks; toggle_track() returns immediately and reports through notify.
+  -- `ls-files` reads a name as a pattern: `s[12].vim` would answer with the flag of `s1.vim`. `update-index` does not.
+  local spec = ":(literal)" .. file
   if not vim.system then
     -- Neovim < 0.10: no async process API available here. Fall back to the
     -- blocking path rather than silently doing nothing.
@@ -755,7 +757,7 @@ function M.toggle_track(name)
       return
     end
     local _, out =
-      run_argv.run_blocking_captured({ "git", "-C", git_root, "ls-files", "-v", "--", file })
+      run_argv.run_blocking_captured({ "git", "-C", git_root, "ls-files", "-v", "--", spec })
     local skipped = ((out or ""):match("^S")) ~= nil
     local args = {
       "git",
@@ -777,7 +779,7 @@ function M.toggle_track(name)
     return
   end
 
-  vim.system({ "git", "ls-files", "-v", "--", file }, { cwd = git_root, text = true }, function(ls)
+  vim.system({ "git", "ls-files", "-v", "--", spec }, { cwd = git_root, text = true }, function(ls)
     local skipped = ((ls.stdout or ""):match("^S")) ~= nil
     local toggle_args = skipped and { "git", "update-index", "--no-skip-worktree", "--", file }
       or { "git", "update-index", "--skip-worktree", "--", file }
