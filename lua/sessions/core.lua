@@ -52,6 +52,10 @@ local _loading = false
 ---@type string|nil
 local _half_loaded = nil
 
+---The sessions this Neovim has loaded or saved. The exit of a Neovim started for a file writes over no other one.
+---@type table<string, true>
+local _ours = {}
+
 ---@return string|nil
 function M.current()
   return _current
@@ -187,6 +191,7 @@ end
 local function set_current(name)
   local cfg = require("sessions.config").cfg
   _current = name
+  _ours[name] = true
   _dirty = false
   _current_custom = name
     ~= (git_aware(cfg) and require("sessions.git").resolve_name(cfg) or cfg.default_name)
@@ -767,7 +772,7 @@ end
 -- =========================================================
 
 ---@internal
----@param opts? { snapshot?: boolean, autosave?: boolean }  The options of the save
+---@param opts? { snapshot?: boolean, autosave?: boolean, file_start?: boolean }  The options of the save
 ---@return boolean  whether the save is one on the way out of Neovim
 local function is_leaving(opts)
   return vim.v.exiting ~= vim.NIL or (opts ~= nil and (opts.autosave or opts.snapshot) or false)
@@ -784,7 +789,7 @@ local exit_log_views = nil
 ---`M.save` without what comes after it. `on_tree` is handed what the tree showed before the wipe
 ---closed it (nil: no tree). `on_views` likewise for casedesk's reading copies.
 ---@param name string|nil
----@param opts? { snapshot?: boolean, autosave?: boolean }
+---@param opts? { snapshot?: boolean, autosave?: boolean, file_start?: boolean }
 ---@param on_tree fun(state: Sessions.TreeState|nil)
 ---@param on_views fun(views: Sessions.LogView[]|nil)
 ---@return boolean ok
@@ -841,6 +846,19 @@ local function save_session(name, opts, on_tree, on_views)
     and (M.is_snapshot_slot(si.name) or fn.filereadable(si.path) == 1)
   then
     return false, "no file buffer open"
+  end
+
+  -- `nvim README` in a project is a look at one file, not the workspace: its autosave put that one file in the place
+  -- of the project's session. Autoload leaves such a start alone for the same reason. Once the session was loaded or
+  -- saved in this Neovim it is the workspace.
+  if
+    opts
+    and opts.autosave
+    and opts.file_start
+    and not _ours[si.name]
+    and fn.filereadable(si.path) == 1
+  then
+    return false, ("started for a file, '%s' was not loaded"):format(si.name)
   end
 
   -- The exit snapshot still goes to its own slot, unless that is the session that failed to load.
@@ -921,7 +939,7 @@ local function save_session(name, opts, on_tree, on_views)
 end
 
 ---@param name string|nil  Explicit name; nil = auto-resolve
----@param opts? { snapshot?: boolean, autosave?: boolean }  `snapshot`: write the file (and its sidecars) only -- do not become the current session, do not move the remembered last-loaded pointer, do not run `hooks.on_save`, and skip when no real file buffer is open (see `M.save_last`). `autosave`: the exit autosave; with no real file buffer open it never overwrites an existing session, nor writes the exit-snapshot slot
+---@param opts? { snapshot?: boolean, autosave?: boolean, file_start?: boolean }  `snapshot`: write the file (and its sidecars) only -- do not become the current session, do not move the remembered last-loaded pointer, do not run `hooks.on_save`, and skip when no real file buffer is open (see `M.save_last`). `autosave`: the exit autosave; with no real file buffer open it never overwrites an existing session, nor writes the exit-snapshot slot. `file_start`: Neovim was started with a file argument; such an autosave overwrites no session that was not loaded or saved in this Neovim
 ---@return boolean ok
 ---@return string|nil path_or_err
 ---@return string[]|nil stale  Buffers dropped because their file no longer exists
@@ -1253,6 +1271,7 @@ function M.delete(name)
   if _current == name then
     _current = nil
   end
+  _ours[name] = nil
   announce_file("SessionsDeletePost", { name = name, path = path })
   return true, path
 end
@@ -1337,6 +1356,7 @@ function M.rename(old_name, new_name)
     set_current(new_name)
     _dirty = dirty
   end
+  _ours[new_name], _ours[old_name] = _ours[old_name], nil
   announce_file("SessionsRenamePost", {
     old_name = old_name,
     old_path = old_path,

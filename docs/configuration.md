@@ -51,7 +51,8 @@ require("sessions").setup({
   --             project/branch (the old default's behavior).
   --   false   -- no autosave despite autosave = true.
   -- An exit with no real file buffer open never overwrites an existing session, and neither does one
-  -- after a load that failed half-way (until a load succeeds or you save by hand).
+  -- after a load that failed half-way (until a load succeeds or you save by hand), nor one of a Neovim
+  -- started for a file (`nvim README`), unless that session was loaded or saved in it.
   autosave_name = true,
 
   -- On exit, ALWAYS also write the session `default_name` ("last"): the
