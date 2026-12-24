@@ -1,8 +1,9 @@
 ---@module 'sessions.core'
----@brief Save, load, list, delete, rename logic. No UI side-effects, with one
----exception: a sidecar that could not be written is reported as a warning
----(see `warn_sidecar`), because every save path -- autosave on exit included --
----would otherwise lose it without a trace.
+---@brief Save, load, list, delete, rename logic. No UI side-effects, with two
+---exceptions, both warnings: a sidecar that could not be written (see
+---`warn_sidecar`), because every save path -- autosave on exit included --
+---would otherwise lose it without a trace, and a load that ended in another
+---folder than that of the session (see `source_watched`).
 
 require("sessions.@types")
 
@@ -51,6 +52,11 @@ local _loading = false
 ---that session nor the one before it, and no exit may write them over either.
 ---@type string|nil
 local _half_loaded = nil
+
+---The session whose load ended in the folder of another project, as long as `_half_loaded`: the same names stand for
+---other files there, and no exit may write them over a session.
+---@type string|nil
+local _strayed = nil
 
 ---The sessions this Neovim has loaded or saved. The exit of a Neovim started for a file writes over no other one.
 ---@type table<string, true>
@@ -471,34 +477,193 @@ local function leave_float()
 end
 
 ---@internal
+---A window with a directory of its own gets `if bufexists(<name>) | buffer <name> | else | edit <name>`. On Windows
+---`:buffer` does not find a name with `\%` or `\#` in it (E94), and that ended the load of every session below such a
+---folder. The buffer goes by its number there.
+---@param content string
+---@return string
+local function buffers_by_number(content)
+  if fn.has("win32") ~= 1 then
+    return content
+  end
+  local out = ("\n" .. content):gsub(
+    '(\nif bufexists%((fnamemodify%("[^\n]-", ":p"%))%) | )buffer [^\n]- | else | ',
+    '%1exe "buffer" bufadd(%2) | else | '
+  )
+  return out:sub(2)
+end
+
+---First line of a session in which a `$` without a backslash is a part of a name. `:mksession` escapes it everywhere
+---but on Windows, where `cd C:/w/$NAME` is the folder of that name and reads like a variable.
+local DOLLAR_IS_NAME = '" sessions.nvim: a $ in a path is a part of its name'
+
+---@internal
+---The path a line of a session script hands to a command that puts variables in.
+---@param line string
+---@return string|nil head  What stands before the path; nil: no such line
+---@return string path
+---@return string tail
+local function split_path(line)
+  for _, command in ipairs({
+    "[lt]?cd ",
+    "badd %+%d+ ",
+    "%$?argadd ",
+    "edit ",
+    "balt ",
+    "silent! balt ",
+    "%s*silent file ",
+  }) do
+    local head, path = line:match("^(" .. command .. ")(.+)$")
+    if head then
+      return head, path, ""
+    end
+  end
+  local head, path, tail = line:match("^(if bufexists%(.* | else | edit )(.-)( | endif)$")
+  return head, path or "", tail or ""
+end
+
+---@internal
+---@param path string  As it stands in a command
+---@return boolean  whether it has a `$` without a backslash
+local function has_bare_dollar(path)
+  return path:gsub("\\.", ""):find("$", 1, true) ~= nil
+end
+
+---@internal
+---@param content string  A session as `:mksession` wrote it: each `$` in a path is a part of a name
+---@return string
+local function mark_dollars(content)
+  for line in content:gmatch("[^\n]+") do
+    local head, path = split_path(line)
+    if head and has_bare_dollar(path) then
+      return DOLLAR_IS_NAME .. "\n" .. content
+    end
+  end
+  return content
+end
+
+---@internal
+---The path itself, of one that stands in a command.
+---@param path string
+---@return string
+local function unescape(path)
+  local plain = path:gsub("\\([^%w])", "%1")
+  return plain:find("^%a[%w+.-]+://") and plain or vim.fs.normalize(plain, { expand_env = false })
+end
+
+---@internal
+---Whether `path`, or the folder it is in when that has the `$`, exists under this very name.
+---@param path string
+---@param base string  The folder a relative path starts from
+---@return boolean
+local function exists_as_written(path, base)
+  local absolute = path:find("^/") or path:find("^%a:")
+  local prefix, parent = absolute and "" or base .. "/", vim.fs.dirname(path)
+  return uv.fs_stat(prefix .. path) ~= nil
+    or (parent:find("$", 1, true) ~= nil and uv.fs_stat(prefix .. parent) ~= nil)
+end
+
+---@internal
 ---What must not stand in a script as `:mksession` wrote it. Both are changed in a copy; the stored file stays as it is.
 ---
 --- * `balt <file>` in the window that shows this very file has nothing to do, but with unsaved changes in the file it
 ---   is refused (E37) and ends the load: with unsaved buffers it may fail.
 --- * `:cd` puts in the variable of a folder called `$NAME`, escaped or not, and the session went on in the folder of
 ---   another project. What a variable stands for is not expanded again: the folder is handed over as the value of one.
+---   On Windows the commands for files put it in as well: they get the path by `nvim_cmd()`, which leaves it alone.
+---   (`:badd` takes no line there: such a file opens at its top.)
+---
+---A `$` is a part of a name behind a backslash and in a session with the line `DOLLAR_IS_NAME`. In any other it may be
+---a variable (a file edited by hand) or a name (saved on Windows before there was that line): what exists under the
+---very name is meant, and else the variable.
 ---@param content string
 ---@param unsaved boolean  Whether there are unsaved buffers
+---@param path string  The stored session
 ---@return string content
 ---@return table<string, string> env  The variables the script needs
-local function for_load(content, unsaved)
-  local env, count = {}, 0
+---@return string|nil folder  The folder the session belongs to, when it names one
+local function for_load(content, unsaved, path)
+  local env, count, folder = {}, 0, nil
+  local windows = fn.has("win32") == 1
+  local marked = content:sub(1, #DOLLAR_IS_NAME) == DOLLAR_IS_NAME
+  local base = fn.getcwd()
   if unsaved then
     content = ("\n" .. content):gsub("\nbalt ", "\nsilent! balt "):sub(2)
   end
-  content = ("\n" .. content)
-    :gsub("(\n[lt]?cd )([^\n]*%$[^\n]*)", function(command, dir)
-      -- without a backslash it is a variable: a prefix from `root_remap`, a file edited by hand
-      if dir:gsub("\\%$", ""):find("$", 1, true) then
-        return nil
+
+  ---@param value string
+  ---@return string  the variable that has it
+  local function by_value(value)
+    count = count + 1
+    local name = "SESSIONS_NVIM_PATH_" .. count
+    env[name] = value
+    return "$" .. name
+  end
+
+  ---@param command string
+  ---@param arg string
+  ---@return string
+  local function untouched(command, arg)
+    return ("call nvim_cmd({'cmd': '%s', 'args': [%s], 'magic': {'file': v:false, 'bar': v:false}}, {})"):format(
+      command,
+      fn.string(arg)
+    )
+  end
+
+  -- Functions, not `:cd`: that one expands twice, or not at all behind a backslash, depending on the system.
+  local CHDIR = {
+    ["cd "] = "call nvim_set_current_dir('%s')",
+    ["lcd "] = "lcd . | call chdir('%s')",
+    ["tcd "] = "tcd . | call chdir('%s')",
+  }
+
+  ---@param line string
+  ---@return string|nil
+  local function rewrite(line)
+    if line:find('exe "cd " . escape(expand("<sfile>:p:h")', 1, true) == 1 then -- `sesdir`
+      folder = fn.fnamemodify(path, ":p:h")
+      base = folder
+      return folder:find("$", 1, true) and CHDIR["cd "]:format(by_value(folder)) or nil
+    end
+    if line:find('^%s*exe "source " %. fnameescape%(s:sx%)') then
+      local extra = fn.fnamemodify(path, ":p:r") .. "x.vim"
+      local named = extra:find("$", 1, true) and uv.fs_stat(extra)
+      return named and untouched("source", by_value(extra)) or nil
+    end
+    local head, name, tail = split_path(line)
+    if not head then
+      return nil
+    end
+    local plain, bare = unescape(name), has_bare_dollar(name)
+    local literal = not bare or marked or exists_as_written(plain, base)
+    if head == "cd " then
+      folder, base = plain, plain
+      if not literal then
+        base = vim.fs.normalize(plain)
+        -- A variable written by hand is not what the session was saved with; that one is a name, and its folder is gone.
+        local meta = require("sessions.meta").read(path)
+        if meta and meta.cwd and vim.fs.normalize(meta.cwd, { expand_env = false }) ~= plain then
+          folder = nil
+        end
       end
-      count = count + 1
-      local name = "SESSIONS_NVIM_DIR_" .. count
-      env[name] = vim.fs.normalize((dir:gsub("\\([^%w])", "%1")), { expand_env = false })
-      return command .. "\\$" .. name
-    end)
-    :sub(2)
-  return content, env
+    end
+    if not literal or not plain:find("$", 1, true) then
+      return nil
+    end
+    if CHDIR[head] then
+      return CHDIR[head]:format(by_value(plain))
+    elseif windows and head:find("argadd ", 1, true) then
+      return head .. by_value(plain) -- the one that expands by itself, once
+    elseif windows then
+      local before, command = head:match("^(.-)(%l+) [%+%d ]*$")
+      return before .. untouched(command, plain) .. tail
+    elseif bare then
+      return head .. name:gsub("\\?.", { ["$"] = "\\$" }) .. tail
+    end
+  end
+
+  content = buffers_by_number(content):gsub("[^\n]+", rewrite)
+  return content, env, folder
 end
 
 ---@internal
@@ -509,17 +674,19 @@ end
 ---@param unsaved boolean  Whether there are unsaved buffers
 ---@return boolean ok
 ---@return string|nil err
+---@return string|nil folder  The folder the session belongs to, when it names one
 local function source_session(source, path, unsaved)
   local stored = require("lib.nvim.fs.read")(source)
   if not stored then
     return source_file(source)
   end
-  local content, env = for_load(stored, unsaved)
+  local content, env, folder = for_load(stored, unsaved, path)
   if content == stored then
-    return source_file(source)
+    local ok, err = source_file(source)
+    return ok, err, folder
   end
   -- `v:this_session`, the `cd` of `sesdir` and the `x.vim` beside the session: all of the stored file, not of the copy.
-  content = content:gsub('expand%("<sfile>([:%a]+)"%)', function(mods)
+  content = content:gsub('expand%("<sfile>([:%a]*)"%)', function(mods)
     return fn.string(fn.fnamemodify(path, mods))
   end)
   local copy = fn.tempname() .. ".vim"
@@ -534,7 +701,41 @@ local function source_session(source, path, unsaved)
     vim.env[name] = nil
   end
   os.remove(copy)
-  return ok, err
+  return ok, err, folder
+end
+
+---@internal
+---Whether the script that `source` runs leaves the working directory of `folder`. What counts is the `cd` of the script
+---itself: 'autochdir' and plugins that follow the file (a "rooter") change it afterwards, and are free to.
+---@param source fun(): boolean, string|nil, string|nil  returns ok, err and the folder of the session
+---@return boolean ok
+---@return string|nil err
+---@return string|nil strayed  the folder the session belongs to, when the script went to another one
+local function source_watched(source)
+  local before, went = fn.getcwd(-1, -1), nil
+  local id = api.nvim_create_autocmd("DirChanged", {
+    pattern = "global",
+    once = true,
+    callback = function()
+      went = fn.getcwd(-1, -1)
+    end,
+  })
+  local ok, err, folder = source()
+  pcall(api.nvim_del_autocmd, id)
+  if not ok or not folder then
+    return ok, err, nil
+  end
+  local function real(path)
+    path = vim.fs.normalize(path, { expand_env = false })
+    return vim.fs.normalize(uv.fs_realpath(path) or path, { expand_env = false })
+  end
+  local want = real(folder)
+  if went then
+    return ok, err, real(went) ~= want and folder or nil
+  end
+  -- no event: it was there already, or events are ignored
+  local there = real(before) == want or real(fn.getcwd(-1, -1)) == want
+  return ok, err, not there and folder or nil
 end
 
 ---@internal
@@ -625,23 +826,6 @@ local function has_restorable_buffer()
 end
 
 ---@internal
----A window with a directory of its own gets `if bufexists(<name>) | buffer <name> | else | edit <name>`. On Windows
----`:buffer` does not find a name with `\%` or `\#` in it (E94), and that ended the load of every session below such a
----folder. The buffer goes by its number there.
----@param content string
----@return string
-local function buffers_by_number(content)
-  if fn.has("win32") ~= 1 then
-    return content
-  end
-  local out = ("\n" .. content):gsub(
-    '(\nif bufexists%((fnamemodify%("[^\n]-", ":p"%))%) | )buffer [^\n]- | else | ',
-    '%1exe "buffer" bufadd(%2) | else | '
-  )
-  return out:sub(2)
-end
-
----@internal
 --- `:mksession!` empties its target before it writes, so a full disk or a crash in the middle left half a
 --- session where a good one had been. The file is written beside the target and put in its place when it is
 --- whole, `relative_paths` included. Beside it, not in the temporary directory: with `sesdir` in
@@ -678,7 +862,7 @@ local function write_session(path, cwd)
     content, err = require("lib.nvim.fs.read")(tmp)
     ok = content ~= nil
     if content then
-      ok, err = require("lib.nvim.fs.write.atomic")(path, buffers_by_number(content))
+      ok, err = require("lib.nvim.fs.write.atomic")(path, mark_dollars(buffers_by_number(content)))
     end
   end
   pcall(uv.fs_unlink, tmp)
@@ -914,6 +1098,16 @@ local function save_session(name, opts, on_tree, on_views)
       ("the load of '%s' failed half-way, nothing is saved over a session"):format(_half_loaded)
   end
 
+  if
+    _strayed
+    and opts
+    and (opts.autosave or (snapshot and si.name == _strayed))
+    and fn.filereadable(si.path) == 1
+  then
+    return false,
+      ("the load of '%s' ended in another folder, nothing is saved over a session"):format(_strayed)
+  end
+
   local save_cwd = fn.getcwd()
   local ok, err = write_session(si.path, save_cwd)
   if not ok then
@@ -923,7 +1117,7 @@ local function save_session(name, opts, on_tree, on_views)
   if not snapshot then
     set_current(si.name)
     if not (opts and opts.autosave) then
-      _half_loaded = nil
+      _half_loaded, _strayed = nil, nil
     end
     -- A save is as much "the session to resume next" as an explicit load --
     -- withholding this left the very first save in a project (before it was
@@ -1101,6 +1295,7 @@ function M.load(name)
   local hidden = modified_buffer_names()
   -- The directory the placeholder is re-anchored to (the session's own `cd` then keeps it).
   local load_cwd = fn.getcwd()
+  local strayed ---@type string|nil
   _loading = true
   -- Unsaved buffers are hidden, never given up: without 'hidden' the first `:edit` of the session refuses with E37.
   local hidden_option = vim.o.hidden
@@ -1125,7 +1320,10 @@ function M.load(name)
         require("sessions.portable").prepare_for_load(si.path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = source_session(source_path, si.path, #hidden > 0)
+    local sourced, source_err
+    sourced, source_err, strayed = source_watched(function()
+      return source_session(source_path, si.path, #hidden > 0)
+    end)
     if is_temp then
       os.remove(source_path)
     end
@@ -1140,6 +1338,16 @@ function M.load(name)
     return false, err
   end
   _half_loaded = nil
+  _strayed = strayed and si.name or nil
+  if strayed then
+    require("sessions.util.notify").create("[sessions]").warn(
+      ("'%s' belongs to %s, but the load ended in %s: the autosave writes over no session until you save by hand"):format(
+        si.name,
+        strayed,
+        fn.getcwd(-1, -1)
+      )
+    )
+  end
 
   -- Buffers whose file vanished (deleted/moved) since this session was
   -- saved source back as blank "[New]" buffers under their old name; drop

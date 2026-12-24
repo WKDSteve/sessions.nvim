@@ -46,6 +46,15 @@ never touched by this, even if its file is missing, so in-memory unsaved
 content is never discarded. Dropped paths are reported by `:Session save`
 and `:Session load` as `dropped (file no longer exists): ...`.
 
+## "... belongs to ..., but the load ended in ..."
+
+The session was saved in one folder and its load went on in another: its
+files are then those of the other project. This happens with a session saved
+on Windows by an earlier version in a folder that is really called `$NAME`,
+when that folder is gone and `NAME` is an environment variable. The autosave
+on exit writes over no session after such a load. `:Session save` (you decide
+that this is the session now) or the load of another session ends that.
+
 ## "could not write the ... sidecar" after a save
 
 Next to each session file sessions.nvim keeps hidden sidecars:
