@@ -97,7 +97,7 @@ return {
     { wait = [[vim.bo.filetype == "sessions-marks"]] },
     { keys = "Gdd", note = "delete the pinned line" },
     { keys = ":w<CR>" },
-    { wait = [[_G.has(_G.dialog(), "about to leave the list")]], note = "it asks" },
+    { wait = [[_G.dialog():find("about to leave the list", 1, true) ~= nil]], note = "it asks" },
     {
       expect = [[_G.has(_G.dialog(), "List only") and _G.has(_G.dialog(), "Unpin too")
         and _G.has(_G.dialog(), "Keep it")]],
