@@ -66,6 +66,7 @@ which is all the process-free branch resolution ever reads.
 | `layout_spec.lua` | window-split snapshots: capture, restore, list, delete, and what a corrupt layout file does |
 | `statusline_spec.lua` | what the component renders with and without a session, the dirty marker, and that it does not mutate the caller's options |
 | `core_spec.lua` | the whole save/load/list/delete/rename surface, the blacklist, both name-resolution rules, hooks, `relative_paths`, and tab sessions |
+| `core_write_spec.lua` | a save that fails half-way leaves the session file that was there: full disk, `relative_paths`, tab snapshots, a link |
 | `picker_spec.lua` | what `:SessionLoad` hands a backend and what its actions do: item list, preview text, delete bookkeeping, and the fallback chain when nothing is installed |
 | `health_spec.lua` | the `:checkhealth` report, per dependency present and absent |
 | `keymaps_spec.lua` | the opt-in mappings: what is declared vs. bound, the unmappable names, and the computed which-key prefix |

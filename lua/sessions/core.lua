@@ -471,6 +471,52 @@ local function has_restorable_buffer()
 end
 
 ---@internal
+--- `:mksession!` empties its target before it writes, so a full disk or a crash in the middle left half a
+--- session where a good one had been. The file is written beside the target and put in its place when it is
+--- whole, `relative_paths` included. Beside it, not in the temporary directory: with `sesdir` in
+--- 'sessionoptions' the paths in it are relative to its folder.
+---@param path string
+---@param cwd string  The working directory of the save (what `relative_paths` replaces)
+---@return boolean ok
+---@return string|nil err
+local function write_session(path, cwd)
+  -- A short name: on Windows it counts against MAX_PATH like the one of the session.
+  local tmp = ("%s/.s%d-%d.tmp"):format(
+    fn.fnamemodify(path, ":h"),
+    uv.os_getpid(),
+    uv.hrtime() % 1e6
+  )
+  local this_session = vim.v.this_session
+  -- `SessionWritePost` is held back until the session is in its place.
+  local ok, err = pcall(
+    vim.cmd.mksession,
+    { args = { tmp }, bang = true, magic = LITERAL, mods = { noautocmd = true } }
+  )
+  if ok and require("sessions.config").cfg.relative_paths then
+    local rel_ok, rel_err = require("sessions.portable").make_relative(tmp, cwd)
+    if not rel_ok then
+      ok, err = false, "relative_paths post-processing failed: " .. tostring(rel_err)
+    end
+  end
+  if ok then
+    local content
+    content, err = require("lib.nvim.fs.read")(tmp)
+    ok = content ~= nil
+    if content then
+      ok, err = require("lib.nvim.fs.write.atomic")(path, content)
+    end
+  end
+  pcall(uv.fs_unlink, tmp)
+  if not ok then
+    vim.v.this_session = this_session
+    return false, tostring(err)
+  end
+  vim.v.this_session = fn.fnamemodify(path, ":p")
+  pcall(api.nvim_exec_autocmds, "SessionWritePost", { modeline = false })
+  return true, nil
+end
+
+---@internal
 ---@return string[]
 local function modified_buffer_names()
   local out = {}
@@ -663,16 +709,9 @@ local function save_session(name, opts, on_tree, on_views)
   end
 
   local save_cwd = fn.getcwd()
-  local ok, err = pcall(vim.cmd.mksession, { args = { si.path }, bang = true, magic = LITERAL })
+  local ok, err = write_session(si.path, save_cwd)
   if not ok then
     return false, err
-  end
-
-  if cfg.relative_paths then
-    local rel_ok, rel_err = require("sessions.portable").make_relative(si.path, save_cwd)
-    if not rel_ok then
-      return false, "relative_paths post-processing failed: " .. tostring(rel_err)
-    end
   end
 
   if not snapshot then
@@ -820,17 +859,10 @@ function M.save_tab(name)
   -- Drop "tabpages" for this one save so :mksession only records the
   -- current tab's windows, regardless of the user's configured sessionoptions.
   vim.opt.sessionoptions = strip_tabpages(cfg.sessionoptions)
-  local ok, err = pcall(vim.cmd.mksession, { args = { path }, bang = true, magic = LITERAL })
+  local ok, err = write_session(path, save_cwd)
   apply_sessionoptions()
   if not ok then
     return false, err
-  end
-
-  if cfg.relative_paths then
-    local rel_ok, rel_err = require("sessions.portable").make_relative(path, save_cwd)
-    if not rel_ok then
-      return false, "relative_paths post-processing failed: " .. tostring(rel_err)
-    end
   end
 
   if cfg.hooks.on_save then
