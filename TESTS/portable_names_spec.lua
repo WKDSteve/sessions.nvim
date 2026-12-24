@@ -68,6 +68,19 @@ return function(H)
     H.eq(lines[i + 1], other, "another one is not")
   end
 
+  -- root_remap ---------------------------------------------------------------------
+  vim.fn.writefile({ "badd +1 /old\\ disk/a", "badd +1 /srv/b", "badd +1 /spelled\\ out/c" }, file)
+  local source = portable.prepare_for_load(file, home, {
+    ["/old disk"] = "/new",
+    ["/srv"] = "/my disk/50%",
+    ["/spelled\\ out"] = "/as\\ before",
+  })
+  lines = vim.fn.readfile(source)
+  vim.fn.delete(source)
+  H.eq(lines[1], "badd +1 /new/a", "a prefix with a space is found")
+  H.eq(lines[2], "badd +1 /my\\ disk/50\\%/b", "and one is put in as a command needs it")
+  H.eq(lines[3], "badd +1 /as\\ before/c", "what is spelled that way already stays")
+
   clear()
   vim.api.nvim_set_current_dir(home)
   cleanup()

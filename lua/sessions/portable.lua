@@ -86,6 +86,30 @@ local function with_home_spellings(remap)
   return out
 end
 
+---@internal
+---`remap` in the spelling of a command as well: a prefix with a space, `%` or `#` in it stands in the file behind
+---backslashes, and a `%` put in without one is expanded. What the user spelled that way already stays.
+---@param remap table<string, string>|nil
+---@return table<string, string>|nil
+local function with_command_spellings(remap)
+  if not remap then
+    return remap
+  end
+  ---@param path any
+  ---@return any
+  local function spell(path)
+    if type(path) ~= "string" or path:find("\\[ %%#]") then
+      return path
+    end
+    return (path:gsub("[ %%#]", "\\%0"))
+  end
+  local out = {}
+  for old_root, new_root in pairs(remap) do
+    out[spell(old_root)] = spell(new_root)
+  end
+  return out
+end
+
 ---Replace every occurrence of `cwd` (in the spellings :mksession may use)
 ---in the saved session file with a portable placeholder, so the file no
 ---longer pins itself to the machine it was saved on.
@@ -133,7 +157,7 @@ function M.prepare_for_load(session_path, cwd, root_remap)
   if cwd == "" then
     return session_path, false, "empty cwd"
   end
-  local remap = with_home_spellings(root_remap)
+  local remap = with_command_spellings(with_home_spellings(root_remap))
   local spelled = command_spelling(cwd)
   local content = spelled ~= (cwd:gsub("\\", "/")) and require("lib.nvim.fs.read")(session_path)
     or nil
