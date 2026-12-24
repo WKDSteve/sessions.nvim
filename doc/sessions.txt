@@ -248,7 +248,9 @@ command.
     Permanently delete a session file (and its metadata companion).
 
 :Session rename <old> <new>                                *:Session-rename*
-    Rename a session, including its metadata file.
+    Rename a session with all that belongs to it: metadata, buffer order,
+    pins, tree and the remembered last-loaded name. When a step fails,
+    everything stays under the old name.
 
 :Session list                                                *:Session-list*
     Print all saved sessions, annotated with the active session (*), save

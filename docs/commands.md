@@ -11,7 +11,7 @@ standalone `:LastSession` convenience command.
 | `:Session save-timestamp` | Save with a `sess-YYYYMMDD-HHMMSS` suffix |
 | `:Session load [name]` | Load session (tab-completes saved names); omitted name prefers the current project/branch's own session, else the remembered last-loaded one, else `default_name` |
 | `:Session delete <name>` | Delete session + companion metadata |
-| `:Session rename <old> <new>` | Rename session + companion metadata |
+| `:Session rename <old> <new>` | Rename a session with all that belongs to it (metadata, buffer order, pins, tree, the remembered last-loaded name) — or, when a step fails, nothing of it |
 | `:Session list` | List sessions with timestamp and branch |
 | `:Session stale` | List saved sessions whose recorded branch no longer exists (read-only) — see [Stale sessions](#stale-sessions) below |
 | `:Session delete-stale` | Delete every session `:Session stale` would list, after one confirm for the whole batch |
