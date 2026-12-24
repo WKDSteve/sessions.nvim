@@ -64,6 +64,11 @@ end
 ---@param p string
 ---@return string
 function M.canon(p)
+  -- An existing file is taken as it is: `$HOME.md` is a file name, too.
+  local literal = p:sub(1, 1) == "/" and uv.fs_realpath(p) or nil
+  if literal then
+    return vim.fs.normalize(literal, { expand_env = false })
+  end
   -- expand_path, not vim.fn.expand (SEC-34): `p` can be a user-typed
   -- `:SessionsMark add <path>` argument, not a Vim cmdline special.
   local abs = vim.fs.normalize(vim.fn.fnamemodify(expand_path(p), ":p"))
