@@ -201,7 +201,8 @@ Default values (pass to setup(opts)): >lua
       on_load = nil,  -- fun(name: string, path: string)
     },
 
-    -- Buffers matching these criteria are wiped before :mksession.
+    -- Buffers matching these criteria are wiped before :mksession. A file
+    -- with unsaved changes stays open, except in the save of an exit.
     blacklist = {
       buftypes  = { "quickfix", "nofile", "prompt" },
       filetypes = { "gitcommit", "gitrebase" },
