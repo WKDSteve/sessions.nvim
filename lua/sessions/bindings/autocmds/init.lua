@@ -127,7 +127,7 @@ function M.enable()
   -- harmless to clear against: auto-resolve re-derives the identical name
   -- from the new cwd.
   create_autocmd("DirChanged", function()
-    require("sessions.core").forget_current_on_dir_change()
+    require("sessions.core").forget_current_on_dir_change(vim.v.event.changed_window == true)
   end, {
     group = aug,
     desc = "sessions.nvim: forget the tracked current session on :cd",

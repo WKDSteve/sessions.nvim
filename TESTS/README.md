@@ -70,6 +70,7 @@ which is all the process-free branch resolution ever reads.
 | `core_buffers_spec.lua` | which buffers a save or a load may close: unsaved text below a blacklisted path stays, a buffer named by a URL is not a deleted file |
 | `half_loaded_spec.lua` | a load that raises half-way: the exit saves write the rest of it over no session |
 | `load_errors_spec.lua` | a load that fails says so, from the autoload and from both picker backends |
+| `window_dir_spec.lua` | walking through windows with a directory of their own does not forget the active session |
 | `picker_spec.lua` | what `:SessionLoad` hands a backend and what its actions do: item list, preview text, delete bookkeeping, and the fallback chain when nothing is installed |
 | `health_spec.lua` | the `:checkhealth` report, per dependency present and absent |
 | `keymaps_spec.lua` | the opt-in mappings: what is declared vs. bound, the unmappable names, and the computed which-key prefix |
