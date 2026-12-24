@@ -114,8 +114,9 @@ return function(H)
   config.cfg.root = OWN .. "/dots"
   local real_system, cwds, said = vim.system, {}, 0
   ---@diagnostic disable-next-line: duplicate-set-field
-  vim.system = function(_, opts, on_exit)
-    cwds[#cwds + 1] = opts.cwd
+  vim.system = function(cmd, opts, on_exit)
+    -- the folder git is asked in: `-C <dir>`, or the working directory
+    cwds[#cwds + 1] = opts.cwd or cmd[vim.fn.index(cmd, "-C") + 2]
     on_exit({ code = 0, stdout = "H s.vim" })
     return { wait = function() end }
   end

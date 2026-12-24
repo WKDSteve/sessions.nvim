@@ -332,7 +332,7 @@ return function(H)
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.system = function(cmd, opts, on_exit)
       calls[#calls + 1] = { cmd = cmd, cwd = opts and opts.cwd }
-      if cmd[2] == "ls-files" then
+      if vim.tbl_contains(cmd, "ls-files") then
         on_exit({ code = 0, stdout = ls_stdout })
       else
         on_exit({ code = exit_code, stdout = "" })
@@ -344,7 +344,7 @@ return function(H)
     usercmds.toggle_track("renamed")
     H.ok(wait_for_messages(1), "the git result is reported")
     H.eq(#calls, 2, "two git calls: one to read the flag, one to set it")
-    H.eq(calls[1].cmd[2], "ls-files", "the first reads the current state")
+    H.contains(table.concat(calls[1].cmd, " "), "ls-files", "the first reads the current state")
     H.contains(
       table.concat(calls[2].cmd, " "),
       "--skip-worktree",
