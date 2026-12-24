@@ -77,6 +77,7 @@ which is all the process-free branch resolution ever reads.
 | `load_errors_spec.lua` | a load that fails says so, from the autoload and from both picker backends |
 | `window_dir_spec.lua` | walking through windows with a directory of their own does not forget the active session |
 | `marks_safety_spec.lua` | what must not cost a mark or typed text: a store that does not decode, the edit menu closed over a list another Neovim changed, a jump to the file one is typing in |
+| `marks_open_literal_spec.lua` | `open_file` in every kind of window takes the path by the letter: a blank, a `$NAME`, a line break, `+`, `%`, `#` in the name of a folder |
 | `portable_names_spec.lua` | `relative_paths` in folders with a space, `%`, `#` or an umlaut in the name, saved there and loaded there |
 | `load_unsaved_spec.lua` | a load with unsaved text in a file of that very session, without 'hidden', and out of a floating window |
 | `rename_spec.lua` | a rename takes the sidecars and the remembered pointer along, or, when any step fails, leaves everything under the old name |
