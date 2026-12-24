@@ -70,6 +70,13 @@ return function(H)
     "the deleted buffer is not resurrected"
   )
 
+  -- An entry that is no name (an edited or synced file) is skipped, the others count.
+  vim.fn.writefile({
+    ('{"tabs":[[null,7,{"x":1},%s,%s]]}'):format(vim.json.encode(name_b), vim.json.encode(name_a)),
+  }, sidecar)
+  H.ok(buforder.restore(session), "a sidecar with foreign entries still applies")
+  H.eq(table.concat(vim.t[cur_tab].bufs, "|"), table.concat({ b, a }, "|"), "in its order")
+
   -- Missing sidecar is a quiet no-op --------------------------------------
   H.falsy(buforder.restore(dir .. "/never-saved.vim"), "no sidecar -> false, no error")
 

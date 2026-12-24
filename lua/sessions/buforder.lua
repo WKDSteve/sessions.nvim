@@ -126,7 +126,7 @@ function M.restore(session_path)
 
       local ordered, placed = {}, {}
       for _, nm in ipairs(saved) do
-        local b = by_name[vim.fs.normalize(nm)]
+        local b = type(nm) == "string" and by_name[vim.fs.normalize(nm)] or nil
         if b and not placed[b] then
           ordered[#ordered + 1] = b
           placed[b] = true

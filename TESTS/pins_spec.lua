@@ -58,6 +58,20 @@ return function(H)
     restore()
   end
 
+  -- An entry that is no name (an edited or synced file) is skipped, the others count.
+  do
+    local pins_by_tab, restore = stub_ui_state()
+    vim.t[cur_tab].bufs = { a, b }
+    vim.fn.writefile(
+      { ('{"tabs":[[null,7,{"x":1},%s]]}'):format(vim.json.encode(name_b)) },
+      dir .. "/.foreign.pins.json"
+    )
+    local ok, applied = pcall(pins.restore, dir .. "/foreign.vim")
+    restore()
+    H.ok(ok, "a sidecar with foreign entries does not raise: " .. tostring(applied))
+    H.eq(table.concat(pins_by_tab[cur_tab] or {}, "|"), tostring(b), "the name in it is pinned")
+  end
+
   -- Restore: resolves saved names back to live bufnrs, writes the tab's list --
   do
     local pins_by_tab, restore = stub_ui_state()
