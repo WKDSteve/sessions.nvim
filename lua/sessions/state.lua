@@ -20,10 +20,11 @@ end
 ---@see sessions.core
 function M.read(cfg)
   local data = require("lib.nvim.fs.json").read(state_path(cfg))
-  if type(data) ~= "table" then
+  -- The name becomes a path: a `null` or a number in the file (edited, synced) is nothing remembered.
+  if type(data) ~= "table" or type(data.last_loaded) ~= "string" or data.last_loaded == "" then
     return {}
   end
-  return data
+  return { last_loaded = data.last_loaded }
 end
 
 ---@param cfg Sessions.Config

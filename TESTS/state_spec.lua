@@ -47,6 +47,12 @@ return function(H)
   vim.fn.writefile({ "42" }, path)
   H.eq(type(state.read(cfg)), "table", "JSON that is not an object reads as an empty table")
 
+  -- So is a name that is none: it would end up in a path.
+  for _, value in ipairs({ "null", "7", '{"a":1}', '""' }) do
+    vim.fn.writefile({ '{"last_loaded": ' .. value .. "}" }, path)
+    H.eq(state.read(cfg).last_loaded, nil, "last_loaded = " .. value .. " remembers nothing")
+  end
+
   -- Unwritable root -----------------------------------------------------------
   -- `set_last_loaded` runs at the end of every save/load. A root that cannot
   -- be written (here: a path whose parent is a file) may fail, but not raise,
