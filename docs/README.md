@@ -30,6 +30,7 @@ is the short version of all of it.
 | Page | Answers |
 | --- | --- |
 | [FEATURES.md](FEATURES.md) | Everything this plugin does, in one file: branch- and project-aware session management on top of Neovim's own `:mksession` |
+| [GLOSSARY.md](GLOSSARY.md) | What the terms this plugin uses mean here |
 | [git-integration.md](git-integration.md) | What `:Session toggle-track` is for — the cross-device sync dilemma, and which side of it you are choosing |
 | [portability.md](portability.md) | Why `:mksession` is already half portable, and what has to be done about the other half |
 | [metadata.md](metadata.md) | What the hidden `.{name}.json` holds when `metadata = true`, and what it buys |
