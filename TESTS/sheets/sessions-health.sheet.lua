@@ -24,7 +24,7 @@ return {
     { keys = ":Session save one<CR>" },
     { keys = ":checkhealth sessions<CR>" },
     { wait = [[_G.report():find(":SessionLoad", 1, true) ~= nil]], note = "the report is done" },
-    { expect = [[_G.line_with("Neovim >= 0.9"):find("OK", 1, true) ~= nil]] },
+    { expect = [[_G.line_with("Neovim >= 0.11"):find("OK", 1, true) ~= nil]] },
     { expect = [[_G.line_with("vim.json available"):find("OK", 1, true) ~= nil]] },
     { expect = [[_G.line_with("libuv available"):find("OK", 1, true) ~= nil]] },
     { expect = [[_G.line_with("vim.system available"):find("OK", 1, true) ~= nil]] },

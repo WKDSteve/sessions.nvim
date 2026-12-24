@@ -54,7 +54,7 @@ return function(H)
   check()
 
   H.ok(reported("start", "sessions.nvim"), "the report has a heading")
-  H.ok(reported("ok", "Neovim >= 0.9"), "the Neovim version is checked")
+  H.ok(reported("ok", "Neovim >= 0.11"), "the Neovim version is checked")
   H.ok(reported("ok", "vim.json available"), "and vim.json")
   H.ok(reported("ok", "libuv available"), "and libuv")
   H.ok(reported("ok", "vim.system available"), "and vim.system")
