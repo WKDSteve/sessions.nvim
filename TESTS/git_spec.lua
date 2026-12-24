@@ -285,6 +285,28 @@ return function(H)
   )
   blank_branch()
   root_root()
+
+  -- Nor is a name without an ASCII letter dropped: two such projects, or two such branches, stay two sessions.
+  ---@param root string
+  ---@param branch string
+  ---@return string
+  local function named(root, branch)
+    local undo_a = H.stub("lib.nvim.fs.find_upward_dir", function()
+      return root
+    end)
+    local undo_b = H.stub("lib.nvim.git", {
+      current_branch = function()
+        return branch
+      end,
+    })
+    local name = git.resolve_name(cfg)
+    undo_a()
+    undo_b()
+    return name
+  end
+  H.ok(named("/w/日本", "main") ~= named("/w/中国", "main"), "two projects keep two sessions")
+  H.ok(named("/w/app", "機能") ~= named("/w/app", "修正"), "and so do two branches")
+  H.ok(named("/w/日本", "main"):find("^[%w_-]+$"), "under a name that is safe on disk")
   fake_branch()
   cd(start_cwd)
 
