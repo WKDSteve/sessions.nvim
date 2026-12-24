@@ -1095,6 +1095,11 @@ return function(H)
     H.eq(vim.fn.filereadable(del_path), 0, "the session file is gone")
     H.eq(vim.fn.filereadable(config.get().root .. "/.victim.json"), 0, "and so is its sidecar")
     H.falsy(core.current(), "deleting the active session clears the current one")
+    H.eq(
+      require("sessions.state").read(config.get()).last_loaded,
+      nil,
+      "nor is it the one to resume: another session may get its name"
+    )
 
     -- rename ------------------------------------------------------------------
     H.ok(core.save("old"))
