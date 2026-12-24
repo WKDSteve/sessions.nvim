@@ -1261,6 +1261,26 @@ return function(H)
     H.ok(tab_err and tab_err ~= "", "…with a message too")
   end
 
+  -- `%` and `#` are characters of a name, not something for the command line to expand.
+  do
+    setup()
+    local file = dir .. "/literal.txt"
+    vim.fn.writefile({ "x" }, file)
+    vim.cmd.edit(vim.fn.fnameescape(file))
+    for _, name in ipairs({ "50% done", "c# notes" }) do
+      local done, res = core.save(name)
+      H.ok(done, ("save %q: %s"):format(name, tostring(res)))
+      H.eq(vim.fn.filereadable(session_file(name)), 1, name .. " is written under its own name")
+      done, res = core.load(name)
+      H.ok(done, ("load %q: %s"):format(name, tostring(res)))
+      done, res = core.save_tab(name)
+      H.ok(done, ("save_tab %q: %s"):format(name, tostring(res)))
+      done, res = core.load_tab(name)
+      H.ok(done, ("load_tab %q: %s"):format(name, tostring(res)))
+      vim.cmd("silent! tabonly")
+    end
+  end
+
   -- Leave no session active: statusline_spec's premise (and any later spec's)
   -- is that a headless run has none.
   setup()

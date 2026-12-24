@@ -9,6 +9,9 @@ require("sessions.@types")
 local fn, bo, api = vim.fn, vim.bo, vim.api
 local uv = vim.uv or vim.loop
 
+--- For `:mksession` and `:source`: the path is a path. Otherwise `%` and `#` in it are expanded.
+local LITERAL = { file = false, bar = false }
+
 ---@class SessionsCore
 local M = {}
 
@@ -642,7 +645,7 @@ local function save_session(name, opts, on_tree, on_views)
   end
 
   local save_cwd = fn.getcwd()
-  local ok, err = pcall(vim.cmd.mksession, { args = { si.path }, bang = true })
+  local ok, err = pcall(vim.cmd.mksession, { args = { si.path }, bang = true, magic = LITERAL })
   if not ok then
     return false, err
   end
@@ -799,7 +802,7 @@ function M.save_tab(name)
   -- Drop "tabpages" for this one save so :mksession only records the
   -- current tab's windows, regardless of the user's configured sessionoptions.
   vim.opt.sessionoptions = strip_tabpages(cfg.sessionoptions)
-  local ok, err = pcall(vim.cmd.mksession, { args = { path }, bang = true })
+  local ok, err = pcall(vim.cmd.mksession, { args = { path }, bang = true, magic = LITERAL })
   apply_sessionoptions()
   if not ok then
     return false, err
@@ -855,7 +858,7 @@ function M.load(name)
         require("sessions.portable").prepare_for_load(si.path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = pcall(vim.cmd.source, source_path)
+    local sourced, source_err = pcall(vim.cmd.source, { args = { source_path }, magic = LITERAL })
     if is_temp then
       os.remove(source_path)
     end
@@ -943,7 +946,7 @@ function M.load_tab(name)
         require("sessions.portable").prepare_for_load(path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = pcall(vim.cmd.source, source_path)
+    local sourced, source_err = pcall(vim.cmd.source, { args = { source_path }, magic = LITERAL })
     if is_temp then
       os.remove(source_path)
     end
