@@ -49,7 +49,7 @@ end
 ---@param path string
 ---@param pos? { row: integer, col: integer }  # put the cursor here (1-based row, 0-based col) instead of at the mark's remembered position; clamped to the file
 local function open_with(cmd, path, pos)
-  vim.cmd(cmd .. " " .. vim.fn.fnameescape(path))
+  marks.open_file(cmd, path)
   local last = vim.api.nvim_buf_line_count(0)
   if pos then
     pcall(

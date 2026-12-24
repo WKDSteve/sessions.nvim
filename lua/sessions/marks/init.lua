@@ -687,6 +687,23 @@ end
 
 -- ---------------------------------------------------------------- navigation
 
+---`:edit` (or `split`, `vsplit`, `tabedit`) a listed file. `:edit` on the file one is in reads it again, and refuses
+---with E37 while it has unsaved changes: there is nothing to open then, only the cursor to move.
+---@param cmd string
+---@param path string
+function M.open_file(cmd, path)
+  local buf = vim.api.nvim_get_current_buf()
+  if
+    cmd == "edit"
+    and vim.bo[buf].modified
+    and vim.bo[buf].buftype == ""
+    and key_of(vim.api.nvim_buf_get_name(buf)) == key_of(path)
+  then
+    return
+  end
+  vim.cmd(cmd .. " " .. vim.fn.fnameescape(path))
+end
+
 ---Open entry `n` in the current window, cursor at its remembered position.
 ---@param n integer
 ---@return boolean ok
@@ -700,7 +717,7 @@ function M.select(n)
   if not is_file(it.path) then
     return false, "file is gone: " .. it.path
   end
-  vim.cmd("edit " .. vim.fn.fnameescape(it.path))
+  M.open_file("edit", it.path)
   local last = vim.api.nvim_buf_line_count(0)
   pcall(
     vim.api.nvim_win_set_cursor,
