@@ -468,7 +468,7 @@ end
 ---@internal
 ---`:mksession` often writes `balt <file>` into the window that shows this very file. That line has nothing to do,
 ---but with unsaved changes in the file it is refused (E37) and ends the load. A copy in which it may fail, for a
----load with unsaved buffers; `v:this_session` is the stored file in it.
+---load with unsaved buffers; what the script derives from its own name (`<sfile>`) is that of the stored file in it.
 ---@param source string  The script about to be sourced
 ---@param path string    The stored session file
 ---@return string source  The copy, or `source` when none could be written
@@ -479,9 +479,10 @@ local function tolerant_copy(source, path)
     return source, false
   end
   content = ("\n" .. content):gsub("\nbalt ", "\nsilent! balt "):sub(2)
-  content = content:gsub('let v:this_session=expand%("<sfile>:p"%)', function()
-    return "let v:this_session=" .. fn.string(fn.fnamemodify(path, ":p"))
-  end, 1)
+  -- `v:this_session`, the `cd` of `sesdir` and the `x.vim` beside the session: all of the stored file, not of the copy.
+  content = content:gsub('expand%("<sfile>([:%a]+)"%)', function(mods)
+    return fn.string(fn.fnamemodify(path, mods))
+  end)
   local copy = fn.tempname() .. ".vim"
   if not require("lib.nvim.fs.write.atomic")(copy, content) then
     return source, false

@@ -81,6 +81,25 @@ return function(H)
   H.ok(ok, "a load from a floating window: " .. tostring(err))
   H.eq(#api.nvim_list_tabpages(), 2, "brings the whole session")
 
+  -- `sesdir`: the session goes to the folder of its own file, also with unsaved text elsewhere
+  clear()
+  local cwd = vim.fn.getcwd()
+  local sessionoptions = config.cfg.sessionoptions
+  config.cfg.sessionoptions = { "blank", "buffers", "sesdir", "tabpages", "winsize" }
+  open("edit", "a.txt")
+  open("tabedit", "b.txt")
+  H.ok(core.save("beside"))
+  clear()
+  local typed = open("edit", "other.txt")
+  api.nvim_buf_set_lines(typed, 0, -1, false, { "typed" })
+  ok, err = core.load("beside")
+  H.ok(ok, "a load with sesdir: " .. tostring(err))
+  H.eq(vim.fs.normalize(vim.fn.getcwd()), dir .. "/sroot", "sesdir: the folder of the session")
+  H.eq(vim.fn.bufexists(dir .. "/a.txt"), 1, "sesdir: its first file is there")
+  H.eq(vim.fn.bufexists(dir .. "/b.txt"), 1, "sesdir: and its second")
+  vim.cmd.cd(vim.fn.fnameescape(cwd))
+  config.cfg.sessionoptions = sessionoptions
+
   clear()
   vim.o.hidden = hidden
   cleanup()
