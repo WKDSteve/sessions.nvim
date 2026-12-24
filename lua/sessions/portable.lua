@@ -24,6 +24,39 @@ local function roots(cwd)
   return { { path = cwd, placeholder = PLACEHOLDER } }
 end
 
+---@internal
+---How `:mksession` spells a path in a command: a space, `%`, `#` and the like behind a backslash. lib.nvim's
+---substitution is one of plain text and knows nothing of that: a session saved below `my project` kept the whole path
+---of its machine, and one loaded below `50%` got a `:cd` that expands the `%`.
+---@param path string
+---@return string
+local function command_spelling(path)
+  return vim.fn.fnameescape((path:gsub("\\", "/")))
+end
+
+---@internal
+---Replace `needle` by the placeholder where it is a whole path or the head of one.
+---@param content string
+---@param needle string
+---@return string
+local function replace_root(content, needle)
+  local out, pos = {}, 1
+  while true do
+    local s, e = content:find(needle, pos, true)
+    if not s then
+      out[#out + 1] = content:sub(pos)
+      return table.concat(out)
+    end
+    local before, after = content:sub(s - 1, s - 1), content:sub(e + 1, e + 1)
+    if s > 1 and before:find("[%w_%-%.~/\\\128-\255]") or after:find("[%w_%-%.~\\\128-\255]") then
+      out[#out + 1] = content:sub(pos, e)
+    else
+      out[#out + 1] = content:sub(pos, s - 1) .. PLACEHOLDER
+    end
+    pos = e + 1
+  end
+end
+
 ---`root_remap` with each key also in the other spelling of the home directory:
 ---:mksession writes a path below it as `~/...`, the user writes the key as they
 ---know the path (and may write `~/...` for a file edited by hand).
@@ -69,6 +102,19 @@ function M.make_relative(session_path, cwd)
   if content == nil or content == "" then
     return false, read_err or ("empty session file: " .. session_path)
   end
+  local made = content
+  for _, spelling in ipairs({ cwd, vim.fn.fnamemodify(cwd, ":~") }) do
+    local needle = command_spelling(spelling)
+    if needle ~= (spelling:gsub("\\", "/")) then
+      made = replace_root(made, needle)
+    end
+  end
+  if made ~= content then
+    local ok, err = require("lib.nvim.fs.write.atomic")(session_path, made)
+    if not ok then
+      return false, err
+    end
+  end
   return portable.make_file(session_path, roots(cwd))
 end
 
@@ -87,10 +133,23 @@ function M.prepare_for_load(session_path, cwd, root_remap)
   if cwd == "" then
     return session_path, false, "empty cwd"
   end
-  return portable.resolve_file(session_path, roots(cwd), {
-    remap = with_home_spellings(root_remap),
-    suffix = ".vim",
-  })
+  local remap = with_home_spellings(root_remap)
+  local spelled = command_spelling(cwd)
+  local content = spelled ~= (cwd:gsub("\\", "/")) and require("lib.nvim.fs.read")(session_path)
+    or nil
+  if content and content:find(PLACEHOLDER, 1, true) then
+    content = content:gsub(vim.pesc(PLACEHOLDER), function()
+      return spelled
+    end)
+    local tmp = vim.fn.tempname() .. ".vim"
+    local ok, err =
+      require("lib.nvim.fs.write.atomic")(tmp, portable.resolve(content, {}, { remap = remap }))
+    if not ok then
+      return session_path, false, err
+    end
+    return tmp, true, nil
+  end
+  return portable.resolve_file(session_path, roots(cwd), { remap = remap, suffix = ".vim" })
 end
 
 return M
