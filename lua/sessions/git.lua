@@ -197,6 +197,11 @@ function M.branch_exists(cwd, branch)
     return false -- no repo (anywhere upward from cwd) anymore
   end
 
+  -- Checked out and without a commit yet: no ref says so, only HEAD.
+  if read_branch_from_head(cwd) == branch then
+    return true
+  end
+
   local uv = vim.uv or vim.loop
   -- A linked worktree has its own HEAD, but its branches live in the main repository, which
   -- `commondir` names (relative to the worktree's git directory).
@@ -205,6 +210,10 @@ function M.branch_exists(cwd, branch)
     local dir = common[1]
     local absolute = dir:match("^[/\\]") or dir:match("^%a:")
     dotgit = absolute and dir or (dotgit .. "/" .. dir)
+  end
+  -- The reftable format keeps the branches in a binary table only git reads: not gone, as far as can be told here.
+  if uv.fs_stat(dotgit .. "/reftable") then
+    return true
   end
   -- The common case: a loose ref file for a recently-active branch.
   if uv.fs_stat(dotgit .. "/refs/heads/" .. branch) then
