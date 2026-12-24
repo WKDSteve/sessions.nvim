@@ -12,6 +12,24 @@ local uv = vim.uv or vim.loop
 --- For `:mksession` and `:source`: the path is a path. Otherwise `%` and `#` in it are expanded.
 local LITERAL = { file = false, bar = false }
 
+--- `:source` puts in the environment variables of its argument whatever `magic` says, and knows no escape
+--- for a `$`: a session `$HOME notes` was looked for under another name. What a variable stands for is not
+--- expanded again, so such a path is handed over as the value of one. The script itself sees the real path
+--- (`<sfile>`, `v:this_session`), as with any other name.
+---@param path string
+---@return boolean ok
+---@return string|nil err
+local function source_file(path)
+  if not path:find("$", 1, true) then
+    return pcall(vim.cmd.source, { args = { path }, magic = LITERAL })
+  end
+  local before = vim.env.SESSIONS_NVIM_SOURCE -- a session that loads another one while it is sourced
+  vim.env.SESSIONS_NVIM_SOURCE = path
+  local ok, err = pcall(vim.cmd.source, { args = { "$SESSIONS_NVIM_SOURCE" }, magic = LITERAL })
+  vim.env.SESSIONS_NVIM_SOURCE = before
+  return ok, err
+end
+
 ---@class SessionsCore
 local M = {}
 
@@ -858,7 +876,7 @@ function M.load(name)
         require("sessions.portable").prepare_for_load(si.path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = pcall(vim.cmd.source, { args = { source_path }, magic = LITERAL })
+    local sourced, source_err = source_file(source_path)
     if is_temp then
       os.remove(source_path)
     end
@@ -946,7 +964,7 @@ function M.load_tab(name)
         require("sessions.portable").prepare_for_load(path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = pcall(vim.cmd.source, { args = { source_path }, magic = LITERAL })
+    local sourced, source_err = source_file(source_path)
     if is_temp then
       os.remove(source_path)
     end
