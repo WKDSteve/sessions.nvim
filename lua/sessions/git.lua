@@ -103,8 +103,9 @@ function M.current_branch()
   local ok, git = pcall(require, "lib.nvim.git")
   if ok then
     local branch = git.current_branch()
-    -- Guard against lib.nvim returning error-like strings
-    return (branch and branch ~= "" and not branch:lower():find("error")) and branch or nil
+    -- Guard against lib.nvim returning a message: no branch name holds a space or a colon. Looking for the word
+    -- "error" refused `fix/error-message` too.
+    return (branch and branch ~= "" and not branch:find("[%s:]")) and branch or nil
   end
   -- Fallback without spawning a process -- `lib.nvim.git` isn't installed,
   -- so this is the only way to answer at all. Runs on every session name
@@ -137,8 +138,9 @@ function M.project_root(markers)
   local ok, find_upward = pcall(require, "lib.nvim.fs.find_upward_dir")
   if ok then
     local root = find_upward(markers, vim.fn.getcwd())
-    -- Guard against lib.nvim returning error-like strings
-    if root and root ~= "" and not root:lower():find("error") then
+    -- Guard against lib.nvim returning a message: a folder found from the working directory is an absolute path.
+    -- Looking for the word "error" refused every project below `error-reports/`, and their sessions shared one name.
+    if root and (root:find("^[/\\]") or root:find("^%a:[/\\]")) then
       return root
     end
     return nil

@@ -85,6 +85,14 @@ return function(H)
     undo()
   end
 
+  local undo_word = H.stub("lib.nvim.git", {
+    current_branch = function()
+      return "fix/error-message"
+    end,
+  })
+  H.eq(git.current_branch(), "fix/error-message", "a branch may be about an error")
+  undo_word()
+
   local undo_nil = H.stub("lib.nvim.git", {
     current_branch = function()
       return nil
@@ -197,6 +205,16 @@ return function(H)
     H.falsy(git.project_root({ ".git" }), ("an error-like root (%q) is refused"):format(bad))
     undo()
   end
+
+  -- ...but a project may be called after one: refused, all of them shared the session of their branch.
+  vim.fn.mkdir(dir .. "/error-reports/app/.git", "p")
+  cd(dir .. "/error-reports/app")
+  H.eq(
+    vim.fs.basename(git.project_root({ ".git" }) or ""),
+    "app",
+    "a project below a folder named error-reports is found"
+  )
+  cd(start_cwd)
 
   local no_find = H.stub("lib.nvim.fs.find_upward_dir", false)
 
