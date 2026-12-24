@@ -87,6 +87,27 @@ return function(H)
   )
   H.falsy(git.branch_exists(OTHER, "only-here"))
 
+  -- the marks of the project ---------------------------------------------------------------
+  put(OWN .. "/.git/HEAD", "ref: refs/heads/own") -- the branch is a part of the key, too
+  local marks = require("sessions.marks")
+  setup({ marks = { enable = true, scope = "project", defaults = {}, import_harpoon = false } })
+  cd(OTHER .. "/src")
+  H.ok(marks.add(OTHER .. "/src/a.txt"))
+  local their_store = marks.store_path()
+  local theirs = H.read(their_store)
+  cd(OWN .. "/src")
+  H.ok(marks.add(OWN .. "/src/a.txt"))
+  H.eq(H.read(their_store), theirs, "the list of the other project is untouched")
+  H.eq(#marks.list(), 1, "the own list has the own mark only")
+  local from_src = marks.store_path()
+  cd(OWN)
+  H.eq(marks.store_path(), from_src, "one list for the whole project")
+  -- (an ordinary project keeps the key lib.nvim gives it: its list is found again)
+  cd(OTHER .. "/src")
+  local key = require("lib.nvim.fs.project_key")()
+  H.contains(marks.scope_key(), "val-" .. vim.fn.sha256(key):sub(1, 8))
+  cd(OWN .. "/src")
+
   -- toggle-track asks the repository the session is in ------------------------------------
   put(OWN .. "/dots/s.vim", "")
   setup({ root = dir .. "/unused" })
