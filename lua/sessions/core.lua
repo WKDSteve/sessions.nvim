@@ -377,7 +377,12 @@ end
 ---detection will resolve it once the buffer is visited; otherwise a
 ---`filetypes` rule could never match a `badd` entry and it too would be
 ---carried from save to save.
-local function wipe_blacklisted()
+---
+---A file with unsaved changes (a commit message being written, a note below the temporary directory) is
+---left alone and lands in the session, as one whose file is gone does (`wipe_stale`): a save must not
+---throw typed text away. On the way out it is wiped like the others, there is nothing left to keep.
+---@param leaving boolean  The save of an exit
+local function wipe_blacklisted(leaving)
   local bl = require("sessions.config").cfg.blacklist
   local bufs = api.nvim_list_bufs()
   for i = 1, #bufs do
@@ -407,7 +412,8 @@ local function wipe_blacklisted()
       -- a floating window or in no window at all (a toast, a keystroke HUD,
       -- a plugin's popup) never reaches the session file, and wiping it
       -- would tear that UI down for nothing.
-      if bad and (bo[b].buflisted or shown_in_split(b)) then
+      local unsaved = not leaving and bo[b].modified and (bt == "" or bt == "acwrite")
+      if bad and not unsaved and (bo[b].buflisted or shown_in_split(b)) then
         switch_windows_off(b)
         pcall(api.nvim_buf_delete, b, { force = true })
       end
@@ -639,6 +645,13 @@ end
 -- =========================================================
 
 ---@internal
+---@param opts? { snapshot?: boolean, autosave?: boolean }  The options of the save
+---@return boolean  whether the save is one on the way out of Neovim
+local function is_leaving(opts)
+  return vim.v.exiting ~= vim.NIL or (opts ~= nil and (opts.autosave or opts.snapshot) or false)
+end
+
+---@internal
 ---What the tree showed when the exit autosave closed it, for the exit snapshot that follows it.
 ---@type Sessions.TreeState|nil
 local exit_tree_state = nil
@@ -686,7 +699,7 @@ local function save_session(name, opts, on_tree, on_views)
     exit_log_views = log_views
   end
   on_views(log_views)
-  wipe_blacklisted()
+  wipe_blacklisted(is_leaving(opts))
   local stale = wipe_stale()
 
   if snapshot and not has_restorable_buffer() then
@@ -791,7 +804,7 @@ function M.save(name, opts)
   end, function(views)
     log_views = views
   end)
-  local leaving = vim.v.exiting ~= vim.NIL or (opts ~= nil and (opts.autosave or opts.snapshot))
+  local leaving = is_leaving(opts)
   if tree_state and not leaving then
     pcall(require("sessions.treeview").apply, tree_state)
   end
@@ -846,7 +859,7 @@ function M.save_tab(name)
   if not dir_ok then
     return false, dir_err
   end
-  wipe_blacklisted()
+  wipe_blacklisted(is_leaving())
   wipe_stale()
 
   -- prefer_current = false: tab snapshots are their own namespace, resolved

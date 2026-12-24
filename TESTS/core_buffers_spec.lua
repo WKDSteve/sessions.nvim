@@ -1,0 +1,56 @@
+-- TESTS/core_buffers_spec.lua -- which buffers a save may close on its way to the session file.
+
+return function(H)
+  local core = require("sessions.core")
+  local config = require("sessions.config")
+  local api = vim.api
+  local dir, cleanup = H.fixture("core_buffers")
+  vim.cmd("silent! %bwipeout!")
+  vim.fn.mkdir(dir .. "/tmp", "p")
+  for _, name in ipairs({ "one.txt", "tmp/note.txt", "tmp/clean.txt", "tmp/COMMIT_EDITMSG" }) do
+    vim.fn.writefile({ "x" }, dir .. "/" .. name)
+  end
+  config.setup({
+    root = dir .. "/sroot",
+    branch_aware = false,
+    project_aware = false,
+    autosave = false,
+    blacklist = { paths = { dir .. "/tmp/", (dir:gsub("/", "\\")) .. "\\tmp\\" } },
+  })
+
+  ---@param name string
+  ---@return integer
+  local function open(name)
+    vim.cmd("split " .. vim.fn.fnameescape(dir .. "/" .. name))
+    return api.nvim_get_current_buf()
+  end
+
+  -- unsaved text in a blacklisted file ------------------------------------------
+  vim.cmd.edit(vim.fn.fnameescape(dir .. "/one.txt"))
+  local clean, note, commit =
+    open("tmp/clean.txt"), open("tmp/note.txt"), open("tmp/COMMIT_EDITMSG")
+  vim.bo[commit].filetype = "gitcommit"
+  api.nvim_buf_set_lines(note, 0, -1, false, { "typed, not saved" })
+  api.nvim_buf_set_lines(commit, 0, -1, false, { "fix: a long message" })
+
+  for what, save in pairs({ save = core.save, save_tab = core.save_tab }) do
+    H.ok(save("mid"), what)
+    H.ok(api.nvim_buf_is_valid(note), what .. ": the unsaved note is still open")
+    H.eq(
+      api.nvim_buf_get_lines(note, 0, 1, false)[1],
+      "typed, not saved",
+      what .. ": with its text"
+    )
+    H.ok(api.nvim_buf_is_valid(commit), what .. ": and so is the commit message")
+    H.ok(vim.fn.bufwinid(note) ~= -1, what .. ": in its window")
+    H.falsy(api.nvim_buf_is_valid(clean), what .. ": one without changes is wiped as before")
+  end
+
+  -- on the way out the text is gone either way: the session stays free of it
+  H.ok(core.save("exit", { autosave = true }))
+  H.falsy(api.nvim_buf_is_valid(note), "the autosave of an exit wipes it")
+  H.excludes(H.read(dir .. "/sroot/exit.vim"), "note.txt", "and does not record it")
+
+  vim.cmd("silent! %bwipeout!")
+  cleanup()
+end

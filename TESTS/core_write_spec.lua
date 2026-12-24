@@ -91,7 +91,7 @@ return function(H)
   H.eq(bytes(tab), good, "the tab snapshot that was there is untouched")
 
   -- relative_paths: the second step fails
-  good = bytes(path)
+  good, this = bytes(path), vim.v.this_session
   setup({ relative_paths = true })
   local restore = H.stub("sessions.portable", {
     make_relative = function()
@@ -103,6 +103,7 @@ return function(H)
   H.falsy(ok, "a failed relative_paths step fails the save")
   H.contains(err, "relative_paths post-processing failed: no space left")
   H.eq(bytes(path), good, "and leaves the session that was there")
+  H.eq(vim.v.this_session, this, "v:this_session does not name the file that is gone")
   H.eq(leftovers(root), "", "nothing is left beside it")
   setup()
 
