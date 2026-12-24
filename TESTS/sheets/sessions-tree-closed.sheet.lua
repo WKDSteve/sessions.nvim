@@ -116,6 +116,6 @@ return {
     "The files after the restart show docs open with guide.md in it",
   },
   manual = {
-    "In the real config: close every group of a view, switch to the files, quit, start with the session, show the view: still closed",
+    "Only your own config (its options and other plugins at the tree; the order under lazy.nvim is sessions-lazy-tree-live): close every group of a view, switch to the files, quit, start with the session, show the view: still closed",
   },
 }

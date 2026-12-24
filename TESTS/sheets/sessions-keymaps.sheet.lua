@@ -69,6 +69,6 @@ return {
   },
   manual = {
     "the machine's own attach (lua/bindings/mappings/sessions.lua at UIReady): :map <leader>hm, <C-e>, <M-s>, <M-1>",
-    "which-key itself shows the Session group on <leader>h",
+    "with your own which-key options: the Session group on <leader>h (the real which-key at VeryLazy is sessions-lazy-which-key-live)",
   },
 }

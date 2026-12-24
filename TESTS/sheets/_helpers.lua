@@ -414,6 +414,10 @@ function _G.kept(name, value)
   return value
 end
 
+---Where `M.add_live` found a plugin, by its name.
+---@type table<string, string>
+_G.live_dirs = {}
+
 ---Put plugins only a `-live` sheet loads (snacks.nvim, telescope.nvim, fzf-lua) on the runtimepath; false when one
 ---is missing. Looked up in $<NAME>_DIR, .deps/<name>, a sibling, and what lazy.nvim installed on this machine
 ---(stdpath() is the child's sandbox, so that folder comes from the environment).
@@ -440,6 +444,7 @@ function M.add_live(...)
       return false
     end
     vim.opt.rtp:append(hit)
+    _G.live_dirs[name] = hit
   end
   return true
 end
