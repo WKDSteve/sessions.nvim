@@ -196,14 +196,7 @@ function M.list()
   if fn.isdirectory(dir) == 0 then
     return {}
   end
-  -- globpath reads its first argument as a pattern, not a path: an 8.3 short
-  -- component in cfg.root (e.g. Windows' %TEMP% for a long profile name)
-  -- contains a literal "~", which glob then tries to resolve as a
-  -- home-directory reference and silently returns an empty list for.
-  -- `true`: whatever 'wildignore' says, these are files of this plugin.
-  local files = fn.globpath(require("lib.nvim.fs.globbable")(dir), "*.json", true, true)
-  table.sort(files)
-  return files
+  return require("sessions.util.listing").files(dir, ".json")
 end
 
 ---@param name string
