@@ -422,6 +422,22 @@ local function wipe_blacklisted(leaving)
 end
 
 ---@internal
+---Whether the name of `bufnr` is an address (`scp://host/file`, a buffer a plugin fills), which no file on this disk
+---stands for. One that is loaded and blank does not count: that is what a session brings back of a buffer nobody
+---fills any more.
+---@param bufnr integer
+---@param name string
+---@return boolean
+local function is_address(bufnr, name)
+  if not name:find("^%a[%w+.-]+://") then
+    return false
+  end
+  return not api.nvim_buf_is_loaded(bufnr)
+    or api.nvim_buf_line_count(bufnr) > 1
+    or api.nvim_buf_get_lines(bufnr, 0, 1, false)[1] ~= ""
+end
+
+---@internal
 ---Force-delete any listed, unmodified buffer whose backing file no longer
 ---exists on disk -- deleted or moved outside Neovim since the buffer was
 ---opened. Run before a save so the session file is never written pointing
@@ -444,6 +460,7 @@ local function wipe_stale(scope_tab)
       if
         name ~= ""
         and uv.fs_stat(name) == nil
+        and not is_address(b, name)
         and (bo[b].buflisted or shown_in_split(b))
         and not (scope_tab and shown_outside_tab(b, scope_tab))
       then
