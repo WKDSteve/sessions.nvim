@@ -81,6 +81,7 @@ question each page answers.
 ### The Rest
 
 - [Features](docs/FEATURES.md) — everything this plugin does, in one file.
+- [Glossary](docs/GLOSSARY.md) — the terms this plugin uses, and what they mean here.
 - [Picker](docs/picker.md) — `:SessionLoad`, its live preview and multi-select delete.
 - [Marks](docs/marks.md) — the opt-in mark list: files jumped to by number, pins and defaults, its own promptless list+preview UI, and taking over a harpoon list. Concept inspired by [ThePrimeagen's harpoon.nvim](https://github.com/ThePrimeagen/harpoon) — thanks!
 - [Session scoping](docs/session-scoping.md) — two lighter alternatives to a full session, for when a whole one is more than you want.
