@@ -17,6 +17,16 @@ local function notify()
   return require("sessions.util.notify").create("[sessions]")
 end
 
+---@internal
+---@param name string
+---@see sessions.core
+local function load(name)
+  local ok, err = require("sessions.core").load(name)
+  if not ok then
+    notify().error("load failed: " .. tostring(err))
+  end
+end
+
 ---@class Sessions.PickerItem
 ---@field name string
 ---@field path string
@@ -141,7 +151,7 @@ local function pick_snacks()
     confirm = function(picker, item)
       picker:close()
       if item then
-        require("sessions.core").load(item.name)
+        load(item.name)
       end
     end,
     actions = {
@@ -225,7 +235,7 @@ local function pick_telescope()
             local entry = action_state.get_selected_entry()
             actions.close(prompt_bufnr)
             if entry then
-              require("sessions.core").load(entry.value.name)
+              load(entry.value.name)
             end
           end)
 
