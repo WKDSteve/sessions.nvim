@@ -120,6 +120,20 @@ return function(H)
   H.eq(vim.fs.normalize(seen.this), vim.fs.normalize(path), "with the session's name")
   H.eq(seen.text, bytes(path), "after the file is whole")
 
+  -- a write-protected session is not replaced
+  good = bytes(path)
+  assert(uv.fs_chmod(path, tonumber("444", 8)))
+  if uv.fs_access(path, "W") then
+    print("n/a  this user may write protected files")
+  else
+    ok, err = core.save("full")
+    H.falsy(ok, "a write-protected session is not saved over")
+    H.contains(err, "write-protected", "with the reason")
+    H.eq(bytes(path), good, "and stays as it was")
+    H.eq(leftovers(root), "", "nothing is left beside it")
+  end
+  assert(uv.fs_chmod(path, tonumber("644", 8)))
+
   -- a session that is a link stays one
   local real = dir .. "/dotfiles.vim"
   vim.fn.writefile({ '" old' }, real)
