@@ -148,7 +148,7 @@ function M.restore(session_path)
 
         local resolved, placed = {}, {}
         for _, nm in ipairs(saved) do
-          local b = by_name[vim.fs.normalize(nm)]
+          local b = type(nm) == "string" and by_name[vim.fs.normalize(nm)] or nil
           if b and not placed[b] then
             resolved[#resolved + 1] = b
             placed[b] = true
