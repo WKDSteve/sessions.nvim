@@ -61,18 +61,7 @@ local function tab_pin_names(state, tab)
   if not ok or type(pinned) ~= "table" then
     return nil
   end
-  local names = {}
-  for _, b in ipairs(pinned) do
-    if type(b) == "number" and api.nvim_buf_is_valid(b) then
-      local nm = api.nvim_buf_get_name(b)
-      if nm ~= "" then
-        -- Normalized so the match at restore survives `:mksession` rewriting
-        -- the same path with different separators / a `~` prefix.
-        names[#names + 1] = vim.fs.normalize(nm)
-      end
-    end
-  end
-  return names
+  return require("sessions.util.bufnames").names(pinned)
 end
 
 ---Capture every tabpage's pinned-buffer paths into the sidecar for
@@ -136,25 +125,7 @@ function M.restore(session_path)
         return vim.t[tab].bufs
       end)
       if ok and type(current) == "table" then
-        local by_name = {}
-        for _, b in ipairs(current) do
-          if type(b) == "number" and api.nvim_buf_is_valid(b) then
-            local nm = api.nvim_buf_get_name(b)
-            if nm ~= "" then
-              by_name[vim.fs.normalize(nm)] = b
-            end
-          end
-        end
-
-        local resolved, placed = {}, {}
-        for _, nm in ipairs(saved) do
-          local b = type(nm) == "string" and by_name[vim.fs.normalize(nm)] or nil
-          if b and not placed[b] then
-            resolved[#resolved + 1] = b
-            placed[b] = true
-          end
-        end
-
+        local resolved = require("sessions.util.bufnames").resolve(saved, current)
         if #resolved > 0 then
           state.set_pinned_list_for_tab(tab, resolved)
           applied = true
