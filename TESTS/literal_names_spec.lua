@@ -163,7 +163,7 @@ return function(H)
         vim.cmd("tabclose")
       end
       H.eq(H.read(dir .. "/sroot/mine.vim"), stored, "the stored file is not changed")
-      H.eq(vim.env.SESSIONS_NVIM_DIR_1, nil, "no variable is left behind")
+      H.eq(vim.env.SESSIONS_NVIM_PATH_1, nil, "no variable is left behind")
     end
     -- a variable the user wrote for a moved folder is one
     vim.env.SESSIONS_SPEC_NEW = OTHER

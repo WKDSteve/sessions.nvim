@@ -35,6 +35,15 @@ local function command_spelling(path)
 end
 
 ---@internal
+---`path` for a script that is about to be sourced: a `$` in it is a part of a name. `fnameescape()` leaves it alone on
+---Windows, where the script then reads like one with a variable.
+---@param path string
+---@return string
+local function literal_spelling(path)
+  return (command_spelling(path):gsub("\\?.", { ["$"] = "\\$" }))
+end
+
+---@internal
 ---Replace `needle` by the placeholder where it is a whole path or the head of one.
 ---@param content string
 ---@param needle string
@@ -89,6 +98,9 @@ end
 ---@internal
 ---`remap` in the spelling of a command as well: a prefix with a space, `%` or `#` in it stands in the file behind
 ---backslashes, and a `%` put in without one is expanded. What the user spelled that way already stays.
+---
+---A variable in a new prefix is put in here, once: in the script it could not be told from a folder called `$NAME`. An
+---old prefix is what stands in the file, where such a folder is written with a backslash or (on Windows) without.
 ---@param remap table<string, string>|nil
 ---@return table<string, string>|nil
 local function with_command_spellings(remap)
@@ -103,9 +115,33 @@ local function with_command_spellings(remap)
     end
     return (path:gsub("[ %%#]", "\\%0"))
   end
+  ---@param path any
+  ---@return any
+  local function expand(path)
+    if type(path) ~= "string" then
+      return path
+    end
+    return (
+      path:gsub("(\\*)%$({?)([%w_]*)(}?)", function(before, open, name, close)
+        if #before % 2 == 1 then
+          return nil
+        end
+        local value = name ~= "" and (open == "" or close ~= "") and vim.env[name] or nil
+        if not value then
+          return before .. "\\$" .. open .. name .. close
+        end
+        value = value:gsub("\\", "/"):gsub("[ %%#$]", "\\%0")
+        return before .. value .. (open == "" and close or "")
+      end)
+    )
+  end
   local out = {}
   for old_root, new_root in pairs(remap) do
-    out[spell(old_root)] = spell(new_root)
+    local key, value = spell(old_root), expand(spell(new_root))
+    out[key] = value
+    if type(key) == "string" and key:find("$", 1, true) then
+      out[key:gsub("\\?.", { ["$"] = "\\$" })] = value
+    end
   end
   return out
 end
@@ -158,7 +194,7 @@ function M.prepare_for_load(session_path, cwd, root_remap)
     return session_path, false, "empty cwd"
   end
   local remap = with_command_spellings(with_home_spellings(root_remap))
-  local spelled = command_spelling(cwd)
+  local spelled = literal_spelling(cwd)
   local content = spelled ~= (cwd:gsub("\\", "/")) and require("lib.nvim.fs.read")(session_path)
     or nil
   if content and content:find(PLACEHOLDER, 1, true) then
