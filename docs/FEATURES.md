@@ -134,7 +134,7 @@ the save timestamp, `cwd`, git branch, and buffer list — used by
 `:Session list` and the picker preview, and readable directly via the
 public API.
 
-- **Module:** `lua/sessions/metadata.lua`
+- **Module:** `lua/sessions/meta.lua`
 - **Config:** `opts.metadata` (default `true`)
 - **API:** `require("sessions").metadata(name)`
 
