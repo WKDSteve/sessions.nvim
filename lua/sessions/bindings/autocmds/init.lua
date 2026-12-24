@@ -153,6 +153,9 @@ function M.enable()
           end
           require("sessions.chip").refresh()
           require("sessions.chip").pulse()
+        elseif select(2, core.peek()) then
+          -- There is a session and it did not come back whole: said, or the half on screen is taken for it.
+          n.error("autoload failed: " .. tostring(path))
         end
       end
 
