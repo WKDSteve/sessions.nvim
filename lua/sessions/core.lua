@@ -36,6 +36,11 @@ local M = {}
 ---@type string|nil
 local _current = nil
 
+---Whether `_current` is a name that project and branch do not give (`nvim_main_2`): forgotten, it cannot be found
+---again by resolving.
+---@type boolean
+local _current_custom = false
+
 ---@type boolean
 local _dirty = false
 
@@ -90,8 +95,16 @@ end
 ---subdirectory, a build-tool-driven cd) is harmless to clear against: the
 ---next auto-resolve just re-derives the identical project/branch name from
 ---the new cwd, same as it always could.
+---
+---Entering a window or tab with a directory of its own (`:lcd`, `:tcd`) is a `DirChanged` as well, though nobody
+---changed one. A session under a name of its own stays the active one then: forgetting it made the next bare save,
+---and the autosave on exit, overwrite the session of the project instead.
+---@param entered_window? boolean  `v:event.changed_window`
 ---@return nil
-function M.forget_current_on_dir_change()
+function M.forget_current_on_dir_change(entered_window)
+  if entered_window and _current_custom then
+    return
+  end
   _current = nil
 end
 
@@ -166,6 +179,17 @@ end
 ---@return boolean
 local function git_aware(cfg)
   return cfg.branch_aware or cfg.project_aware
+end
+
+---@internal
+---Make `name` the active session.
+---@param name string
+local function set_current(name)
+  local cfg = require("sessions.config").cfg
+  _current = name
+  _dirty = false
+  _current_custom = name
+    ~= (git_aware(cfg) and require("sessions.git").resolve_name(cfg) or cfg.default_name)
 end
 
 ---@internal
@@ -761,8 +785,7 @@ local function save_session(name, opts, on_tree, on_views)
   end
 
   if not snapshot then
-    _current = si.name
-    _dirty = false
+    set_current(si.name)
     if not (opts and opts.autosave) then
       _half_loaded = nil
     end
@@ -978,8 +1001,7 @@ function M.load(name)
   -- buffer absent from the live list as "gone" and skips it gracefully.
   local stale = wipe_stale()
 
-  _current = si.name
-  _dirty = false
+  set_current(si.name)
   require("sessions.state").set_last_loaded(cfg, si.name)
 
   if cfg.restore_buffer_order then
@@ -1164,7 +1186,9 @@ function M.rename(old_name, new_name)
   require("sessions.treeview").rename(old_path, new_path)
   require("sessions.logviews").rename(old_path, new_path)
   if _current == old_name then
-    _current = new_name
+    local dirty = _dirty
+    set_current(new_name)
+    _dirty = dirty
   end
   announce_file("SessionsRenamePost", {
     old_name = old_name,
