@@ -271,6 +271,20 @@ function M.sanitize(s)
   return s
 end
 
+---@internal
+--- `sanitize` for one part of an automatic name. A name without a single ASCII letter or digit (`日本`) leaves
+--- nothing: the part was dropped, and the sessions of all such projects shared the name of their branch. It becomes a
+--- short hash of the name.
+---@param s string
+---@return string
+local function name_part(s)
+  local out = M.sanitize(s)
+  if out == "" and s:find("[\128-\255]") then
+    out = "x" .. vim.fn.sha256(s):sub(1, 8)
+  end
+  return out
+end
+
 --- Resolve auto session name from project root and/or branch.
 --- Returns default_name if no valid parts found (safe fallback).
 ---@param cfg Sessions.Config
@@ -284,7 +298,7 @@ function M.resolve_name(cfg)
     if root and root ~= "" then
       local basename = vim.fn.fnamemodify(root, ":t")
       if basename and basename ~= "" then
-        local sanitized = M.sanitize(basename)
+        local sanitized = name_part(basename)
         if sanitized ~= "" then
           parts[#parts + 1] = sanitized
         end
@@ -295,7 +309,7 @@ function M.resolve_name(cfg)
   if cfg.branch_aware then
     local branch = M.current_branch()
     if branch and branch ~= "" then
-      local sanitized = M.sanitize(branch)
+      local sanitized = name_part(branch)
       if sanitized ~= "" then
         parts[#parts + 1] = sanitized
       end
