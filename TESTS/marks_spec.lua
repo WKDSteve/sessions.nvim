@@ -758,6 +758,16 @@ return function(H)
   H.falsy(vim.bo.modifiable, "...still read-only")
   vim.api.nvim_win_close(0, true)
 
+  -- the next mark in the same window -----------------------------------------------
+  vim.v.warningmsg = ""
+  H.ok(preview.open_path(b))
+  H.eq(vim.bo.filetype, "lua", "the preview takes the filetype of the file")
+  H.ok(preview.open_path(file("LICENSE.unknown")))
+  H.eq(vim.v.warningmsg, "", "a second preview writes without a warning")
+  H.eq(vim.bo.filetype, "", "and does not keep the filetype of the first")
+  H.ok(vim.bo.readonly, "it is read-only again")
+  vim.api.nvim_win_close(0, true)
+
   -- pin_marker of the wrong type (ERR-22) ------------------------------------------
 
   -- `marks.menu.pin_marker` is validated by config/init.lua's validate()
