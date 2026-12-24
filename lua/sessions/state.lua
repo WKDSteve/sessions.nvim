@@ -29,8 +29,10 @@ end
 
 ---@param cfg Sessions.Config
 ---@param name string
+---@return boolean ok
+---@return string|nil err
 function M.set_last_loaded(cfg, name)
-  require("lib.nvim.fs.json").write(state_path(cfg), { last_loaded = name })
+  return require("lib.nvim.fs.json").write(state_path(cfg), { last_loaded = name })
 end
 
 return M

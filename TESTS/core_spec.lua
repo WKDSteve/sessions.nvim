@@ -1115,15 +1115,10 @@ return function(H)
     H.falsy(core.metadata("old"), "and is no longer under the old name")
     H.eq(core.current(), "new", "renaming the active session renames the current one too")
 
-    -- Noted rather than flagged: a rename does not follow the remembered
-    -- last-loaded pointer, so until the next save a bare `:Session load` (and
-    -- autoload) looks for a session that no longer exists and falls back to
-    -- `default_name`. Saving is the very next thing most workflows do, which
-    -- is why this is pinned as behaviour and not as a defect.
     H.eq(
       require("sessions.state").read(config.get()).last_loaded,
-      "old",
-      "the remembered pointer still names the session under its old name"
+      "new",
+      "and what a bare load resumes is found under the new name (see rename_spec.lua)"
     )
 
     core.delete("new")
