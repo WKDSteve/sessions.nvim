@@ -236,7 +236,8 @@ function M.capture()
   if type(adapter.get_root_path) == "function" then
     local root_ok, root = pcall(adapter.get_root_path)
     if root_ok and type(root) == "string" and root ~= "" then
-      state.root = vim.fs.normalize(root)
+      -- a real folder: `$NAME` in it is its name, not a variable
+      state.root = vim.fs.normalize(root, { expand_env = false })
     end
   end
   state.view = current_view(filetree, adapter)
@@ -245,7 +246,7 @@ function M.capture()
     if exp_ok and type(expanded) == "table" then
       for _, path in ipairs(expanded) do
         if type(path) == "string" and #state.expanded < M.MAX_EXPANDED then
-          state.expanded[#state.expanded + 1] = vim.fs.normalize(path)
+          state.expanded[#state.expanded + 1] = vim.fs.normalize(path, { expand_env = false })
         end
       end
     end
