@@ -51,18 +51,7 @@ local function tab_buf_names(tab)
   if not ok or type(bufs) ~= "table" then
     return nil
   end
-  local names = {}
-  for _, b in ipairs(bufs) do
-    if type(b) == "number" and api.nvim_buf_is_valid(b) then
-      local nm = api.nvim_buf_get_name(b)
-      if nm ~= "" then
-        -- Normalized so the match at restore survives `:mksession` rewriting
-        -- the same path with different separators / a `~` prefix.
-        names[#names + 1] = vim.fs.normalize(nm)
-      end
-    end
-  end
-  return names
+  return require("sessions.util.bufnames").names(bufs)
 end
 
 ---Capture every tabpage's `vim.t.bufs` ordering into the sidecar for
@@ -114,23 +103,9 @@ function M.restore(session_path)
       return vim.t[tab].bufs
     end)
     if ok and type(current) == "table" and type(saved) == "table" and #saved > 0 then
-      local by_name = {}
-      for _, b in ipairs(current) do
-        if type(b) == "number" and api.nvim_buf_is_valid(b) then
-          local nm = api.nvim_buf_get_name(b)
-          if nm ~= "" then
-            by_name[vim.fs.normalize(nm)] = b
-          end
-        end
-      end
-
-      local ordered, placed = {}, {}
-      for _, nm in ipairs(saved) do
-        local b = type(nm) == "string" and by_name[vim.fs.normalize(nm)] or nil
-        if b and not placed[b] then
-          ordered[#ordered + 1] = b
-          placed[b] = true
-        end
+      local ordered, placed = require("sessions.util.bufnames").resolve(saved, current), {}
+      for _, b in ipairs(ordered) do
+        placed[b] = true
       end
       for _, b in ipairs(current) do
         if type(b) == "number" and not placed[b] and api.nvim_buf_is_valid(b) then

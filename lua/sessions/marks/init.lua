@@ -60,24 +60,42 @@ end
 
 -- ---------------------------------------------------------------- paths
 
----Canonical absolute form of a path: expanded, normalized, symlinks
+---@internal
+---@param p string
+---@return boolean
+local function is_absolute(p)
+  return p:find("^[/\\]") ~= nil or p:find("^%a:[/\\]") ~= nil
+end
+
+---@internal
+---Normalized, symlinks resolved when the file exists. `p` is a real path: a `$NAME` in it is a part of the name.
+---@param p string
+---@return string
+local function real_form(p)
+  return vim.fs.normalize(uv.fs_realpath(p) or p, { expand_env = false })
+end
+
+---Canonical absolute form of a path as a person writes it: `~` and variables expanded (once), normalized, symlinks
 ---resolved when the file exists. What the store holds.
 ---@param p string
 ---@return string
 function M.canon(p)
   -- An existing file is taken as it is: `$HOME.md` is a file name, too.
-  local literal = p:sub(1, 1) == "/" and uv.fs_realpath(p) or nil
-  if literal then
-    return vim.fs.normalize(literal, { expand_env = false })
+  if is_absolute(p) and uv.fs_realpath(p) then
+    return real_form(p)
   end
   -- expand_path, not vim.fn.expand (SEC-34): `p` can be a user-typed
   -- `:SessionsMark add <path>` argument, not a Vim cmdline special.
-  local abs = vim.fs.normalize(vim.fn.fnamemodify(expand_path(p), ":p"))
-  local real = uv.fs_realpath(abs)
-  if type(real) == "string" and real ~= "" then
-    return vim.fs.normalize(real)
-  end
-  return abs
+  return real_form(vim.fn.fnamemodify(expand_path(p), ":p"))
+end
+
+---@internal
+---The same for a path nobody wrote: a buffer name, an entry of a store. It is not expanded, whether the file still
+---exists or not. A relative one, or one with `~`, was put into the store by hand.
+---@param p string
+---@return string
+local function stored_form(p)
+  return is_absolute(p) and real_form(p) or M.canon(p)
 end
 
 ---@internal
@@ -313,11 +331,21 @@ local function index_of(items, path)
   return nil
 end
 
+---@internal
+---The position of `path`: an entry as the list shows it, or what a person writes for it. The first counts first: the
+---file of an entry may be gone, and a `$NAME` in it must not be expanded then.
+---@param items Sessions.Mark[]
+---@param path string
+---@return integer|nil index
+local function find_entry(items, path)
+  return index_of(items, path) or index_of(items, M.canon(path))
+end
+
 ---Position of `path` in the live list, or nil.
 ---@param path string
 ---@return integer|nil
 function M.index(path)
-  return index_of(read_items(), M.canon(path))
+  return find_entry(read_items(), path)
 end
 
 -- ---------------------------------------------------------------- pins and defaults
@@ -399,7 +427,7 @@ function M.defaults()
     push(M.resolve_spec(spec))
   end
   for _, p in ipairs(read_pins()) do
-    push(M.canon(p))
+    push(stored_form(p))
   end
   return out
 end
@@ -436,6 +464,7 @@ local function arg_path(path)
     if path == "" then
       return nil, "the current buffer has no file name"
     end
+    return stored_form(path), nil
   end
   return M.canon(path), nil
 end
@@ -504,7 +533,7 @@ function M.remove(path)
     return false, aerr
   end
   local items = read_items()
-  local at = index_of(items, abs)
+  local at = path and index_of(items, path) or index_of(items, abs)
   if not at then
     return false, "not in the list: " .. abs
   end
@@ -527,7 +556,7 @@ function M.pin(path, opts)
   local k = key_of(abs)
   local already = false
   for _, p in ipairs(pins) do
-    if key_of(M.canon(p)) == k then
+    if key_of(stored_form(p)) == k then
       already = true
       break
     end
@@ -569,7 +598,12 @@ function M.unpin(path)
   local k = key_of(abs)
   local pins, kept, removed = read_pins(), {}, false
   for _, p in ipairs(pins) do
-    if key_of(M.canon(p)) == k then
+    if path and key_of(stored_form(p)) == key_of(path) then
+      k = key_of(path) -- the pin as the menu shows it, its file possibly gone
+    end
+  end
+  for _, p in ipairs(pins) do
+    if key_of(stored_form(p)) == k then
       removed = true
     else
       kept[#kept + 1] = p
@@ -637,11 +671,13 @@ function M.set_paths(paths)
   for _, raw in ipairs(paths) do
     local p = vim.trim(raw)
     if p ~= "" then
-      local abs = M.canon(p)
+      -- A line the menu showed is that entry, whether its file still exists or not; any other one was typed.
+      local at = index_of(old, p)
+      local abs = at and old[at].path or M.canon(p)
       local k = key_of(abs)
       if not seen[k] then
         seen[k] = true
-        local at = index_of(old, abs)
+        at = at or index_of(old, abs)
         items[#items + 1] = {
           path = at and old[at].path or abs,
           row = at and old[at].row or 1,
@@ -669,7 +705,7 @@ function M.update_contexts(updates)
   local items = read_items()
   local changed = false
   for path, pos in pairs(updates) do
-    local at = index_of(items, M.canon(path))
+    local at = index_of(items, stored_form(path))
     if at and (items[at].row ~= pos.row or items[at].col ~= pos.col) then
       items[at].row, items[at].col = pos.row, pos.col
       changed = true
@@ -821,6 +857,15 @@ function M.read_harpoon_bucket(file, bucket)
   return nil
 end
 
+---@internal
+---A path harpoon recorded: a real one, relative to the working directory for most.
+---@param p string
+---@return string
+local function recorded_form(p)
+  local here = (uv.cwd() or "") .. "/" .. p
+  return not is_absolute(p) and uv.fs_stat(here) and real_form(here) or stored_form(p)
+end
+
 ---Import a harpoon list into the current scope's live list: harpoon's
 ---entries in harpoon's order, then whatever was already listed here that
 ---harpoon did not have. Existing files only.
@@ -842,7 +887,7 @@ function M.import_harpoon(opts)
   end
   local items, seen = {}, {}
   for _, h in ipairs(found) do
-    local abs = M.canon(h.path)
+    local abs = recorded_form(h.path)
     local k = key_of(abs)
     if not seen[k] and is_file(abs) then
       seen[k] = true

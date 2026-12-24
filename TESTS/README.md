@@ -66,6 +66,7 @@ which is all the process-free branch resolution ever reads.
 | `layout_spec.lua` | window-split snapshots: capture, restore, list, delete, and what a corrupt layout file does |
 | `file_start_spec.lua` | which exits may write the project's session after a start with a file argument |
 | `literal_names_spec.lua` | a project in a folder that is really called `$NAME`: its name, branch, stale check and `toggle-track`, and what the user types is still expanded, once |
+| `literal_sidecars_spec.lua` | `$NAME` in the paths of the sidecars and the mark stores: written as it is, sidecars of an earlier version still read |
 | `statusline_spec.lua` | what the component renders with and without a session, the dirty marker, and that it does not mutate the caller's options |
 | `core_spec.lua` | the whole save/load/list/delete/rename surface, the blacklist, both name-resolution rules, hooks, `relative_paths`, and tab sessions |
 | `core_write_spec.lua` | a save that fails half-way leaves the session file that was there: full disk, `relative_paths`, tab snapshots, a link |
