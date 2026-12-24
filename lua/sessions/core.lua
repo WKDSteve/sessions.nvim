@@ -578,6 +578,23 @@ local function has_restorable_buffer()
 end
 
 ---@internal
+---A window with a directory of its own gets `if bufexists(<name>) | buffer <name> | else | edit <name>`. On Windows
+---`:buffer` does not find a name with `\%` or `\#` in it (E94), and that ended the load of every session below such a
+---folder. The buffer goes by its number there.
+---@param content string
+---@return string
+local function buffers_by_number(content)
+  if fn.has("win32") ~= 1 then
+    return content
+  end
+  local out = ("\n" .. content):gsub(
+    '(\nif bufexists%((fnamemodify%("[^\n]-", ":p"%))%) | )buffer [^\n]- | else | ',
+    '%1exe "buffer" bufadd(%2) | else | '
+  )
+  return out:sub(2)
+end
+
+---@internal
 --- `:mksession!` empties its target before it writes, so a full disk or a crash in the middle left half a
 --- session where a good one had been. The file is written beside the target and put in its place when it is
 --- whole, `relative_paths` included. Beside it, not in the temporary directory: with `sesdir` in
@@ -614,7 +631,7 @@ local function write_session(path, cwd)
     content, err = require("lib.nvim.fs.read")(tmp)
     ok = content ~= nil
     if content then
-      ok, err = require("lib.nvim.fs.write.atomic")(path, content)
+      ok, err = require("lib.nvim.fs.write.atomic")(path, buffers_by_number(content))
     end
   end
   pcall(uv.fs_unlink, tmp)
