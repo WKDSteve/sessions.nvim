@@ -1255,6 +1255,61 @@ function M.delete(name)
   return true, path
 end
 
+---@internal
+---What a session consists of besides its file, each with `rename(old_path, new_path) -> ok, err`.
+local COMPANIONS = {
+  "sessions.meta",
+  "sessions.buforder",
+  "sessions.pins",
+  "sessions.treeview",
+  "sessions.logviews",
+}
+
+---@internal
+---Give the session file, its sidecars and the remembered last-loaded pointer the new name: all of them, or none. A
+---step that fails takes back the ones before it, so a session is never left without what belongs to it, nor the
+---pointer at a name that is gone.
+---@param old_name string
+---@param new_name string
+---@param old_path string
+---@param new_path string
+---@return boolean ok
+---@return string|nil err
+local function move_session(old_name, new_name, old_path, new_path)
+  local cfg = require("sessions.config").cfg
+  ---@type (fun(from: string, to: string): boolean, string|nil)[]
+  local moves = { require("lib.nvim.cross.fs.mutate").rename_file }
+  for _, module in ipairs(COMPANIONS) do
+    moves[#moves + 1] = require(module).rename
+  end
+
+  local done, ok, err = 0, true, nil
+  for i, move in ipairs(moves) do
+    ok, err = move(old_path, new_path)
+    if not ok then
+      break
+    end
+    done = i
+  end
+  if ok and require("sessions.state").read(cfg).last_loaded == old_name then
+    ok, err = require("sessions.state").set_last_loaded(cfg, new_name)
+    if not ok then
+      err = "the remembered session could not be updated: " .. tostring(err)
+    end
+  end
+  if ok then
+    return true, nil
+  end
+
+  for i = done, 1, -1 do
+    local back, back_err = moves[i](new_path, old_path)
+    if not back then
+      err = ("%s; and not everything could be put back: %s"):format(err, tostring(back_err))
+    end
+  end
+  return false, err
+end
+
 ---@param old_name string
 ---@param new_name string
 ---@return boolean ok
@@ -1271,15 +1326,10 @@ function M.rename(old_name, new_name)
     return false, "session already exists: " .. new_name
   end
 
-  local ok = os.rename(old_path, new_path)
+  local ok, err = move_session(old_name, new_name, old_path, new_path)
   if not ok then
-    return false, "rename failed"
+    return false, "rename failed: " .. tostring(err)
   end
-  require("sessions.meta").rename(old_path, new_path)
-  require("sessions.buforder").rename(old_path, new_path)
-  require("sessions.pins").rename(old_path, new_path)
-  require("sessions.treeview").rename(old_path, new_path)
-  require("sessions.logviews").rename(old_path, new_path)
   if _current == old_name then
     local dirty = _dirty
     set_current(new_name)

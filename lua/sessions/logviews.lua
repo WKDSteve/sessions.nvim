@@ -228,15 +228,10 @@ end
 ---Move the sidecar alongside a renamed session file.
 ---@param old_path string
 ---@param new_path string
+---@return boolean ok
+---@return string|nil err
 function M.rename(old_path, new_path)
-  local old = sidecar_path(old_path)
-  local content = require("lib.nvim.fs.read")(old)
-  if not content then
-    return
-  end
-  if require("lib.nvim.fs.write.to_file")(sidecar_path(new_path), content) then
-    os.remove(old)
-  end
+  return require("sessions.util.sidecar").rename(sidecar_path(old_path), sidecar_path(new_path))
 end
 
 return M

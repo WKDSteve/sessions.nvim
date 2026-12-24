@@ -74,6 +74,7 @@ which is all the process-free branch resolution ever reads.
 | `marks_safety_spec.lua` | what must not cost a mark or typed text: a store that does not decode, the edit menu closed over a list another Neovim changed, a jump to the file one is typing in |
 | `portable_names_spec.lua` | `relative_paths` in folders with a space, `%`, `#` or an umlaut in the name, saved there and loaded there |
 | `load_unsaved_spec.lua` | a load with unsaved text in a file of that very session, without 'hidden', and out of a floating window |
+| `rename_spec.lua` | a rename takes the sidecars and the remembered pointer along, or, when any step fails, leaves everything under the old name |
 | `picker_spec.lua` | what `:SessionLoad` hands a backend and what its actions do: item list, preview text, delete bookkeeping, and the fallback chain when nothing is installed |
 | `health_spec.lua` | the `:checkhealth` report, per dependency present and absent |
 | `keymaps_spec.lua` | the opt-in mappings: what is declared vs. bound, the unmappable names, and the computed which-key prefix |
@@ -174,8 +175,3 @@ three are **fixed**, and the assertions stayed on as regression guards.
    branch nothing ever exercised. `M.check()` now guards the call with the
    same `lib_composer_ok` the preflight check already computed. Pinned in
    `health_spec.lua`.
-
-One further quirk is pinned as behaviour rather than as a defect
-(`core_spec.lua`): `core.rename` does not update `.state.json`, so between
-renaming the active session and the next save, a bare `:Session load` and
-autoload look for a name that no longer exists and fall back to `default_name`.
