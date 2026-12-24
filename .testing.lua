@@ -74,6 +74,17 @@ return {
           ref = "ci-verified",
           why = "The test sheets of sessions.tree quit and restart an editor with its own tree, for real.",
         },
+        -- not ours: a fixed commit each, so that nothing new runs in the CI without somebody looking at it
+        {
+          repo = "folke/lazy.nvim",
+          ref = "306a05526ada86a7b30af95c5cc81ffba93fef97",
+          why = "The sheets sessions-lazy-*-live start on a small config of it.",
+        },
+        {
+          repo = "folke/which-key.nvim",
+          ref = "3aab2147e74890957785941f0c1ad87d0a44c15a",
+          why = "The sheet sessions-lazy-which-key-live reads the group in its popup.",
+        },
       },
     },
     steps = {

@@ -104,6 +104,22 @@ jobs:
           repository: WKDSteve/filetree.nvim
           path: .deps/filetree.nvim
           ref: ci-verified
+      # The sheets sessions-lazy-*-live start on a small config of it.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          repository: folke/lazy.nvim
+          path: .deps/lazy.nvim
+          # Pinned: third-party code runs inside the specs on the self-hosted runner. Bump on purpose.
+          ref: 306a05526ada86a7b30af95c5cc81ffba93fef97
+      # The sheet sessions-lazy-which-key-live reads the group in its popup.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          repository: folke/which-key.nvim
+          path: .deps/which-key.nvim
+          # Pinned: third-party code runs inside the specs on the self-hosted runner. Bump on purpose.
+          ref: 3aab2147e74890957785941f0c1ad87d0a44c15a
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
