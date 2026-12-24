@@ -96,6 +96,23 @@ return function(H)
   end
   H.eq(#save_with("ENOENT"), 1, "a file that is gone is dropped as before")
 
+  -- Windows: a drive that is not connected answers ENOENT for every file on it
+  if vim.fn.has("win32") == 1 then
+    local free
+    for letter in ("QRSTUVWXYZ"):gmatch(".") do
+      free = free or (not real_stat(letter .. ":/") and letter) or nil
+    end
+    if free then
+      open("one.txt")
+      local away = vim.fn.bufadd(free .. ":/away/three.txt")
+      vim.bo[away].buflisted = true
+      local done, _, stale = core.save("away")
+      H.ok(done)
+      H.eq(#stale, 0, "a file on a missing drive is not dropped")
+      H.ok(api.nvim_buf_is_valid(away), "and its buffer stays")
+    end
+  end
+
   vim.cmd("silent! %bwipeout!")
   cleanup()
 end

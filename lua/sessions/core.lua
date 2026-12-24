@@ -509,11 +509,16 @@ end
 ---@internal
 ---Whether there is no file `path`. One that cannot be asked about right now (a network mount that does not answer, a
 ---folder without permission) is not gone: its buffers would be closed and drop out of the session for good.
+---Windows says ENOENT as well when the whole drive is missing (a stick, a mapped share that is not connected).
 ---@param path string
 ---@return boolean
 local function is_gone(path)
   local stat, _, code = uv.fs_stat(path)
-  return stat == nil and (code == "ENOENT" or code == "ENOTDIR")
+  if stat ~= nil or (code ~= "ENOENT" and code ~= "ENOTDIR") then
+    return false
+  end
+  local drive = fn.has("win32") == 1 and path:match("^%a:")
+  return not drive or uv.fs_stat(drive .. "/") ~= nil
 end
 
 ---@internal
