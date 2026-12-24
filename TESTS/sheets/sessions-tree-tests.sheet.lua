@@ -144,6 +144,6 @@ return {
     "The three pictures of the tree read the same: TESTS open, calc_spec.lua open down to its cases, other_spec.lua closed",
   },
   manual = {
-    "In the real config (lazy.nvim loads testing.nvim late): quit with the view tests and a spec file open, start with the session, the file is open again once the view shows",
+    "Only your own config (when it loads testing.nvim; at VeryLazy is sessions-lazy-tests-live): quit with the view tests and a spec file open, start with the session, the file is open again once the view shows",
   },
 }

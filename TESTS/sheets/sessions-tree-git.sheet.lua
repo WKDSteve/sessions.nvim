@@ -99,6 +99,6 @@ return {
     "Before the quit and after the restart the tree reads the same: Changes with a.txt, Untracked with c.txt",
   },
   manual = {
-    "In the real config: quit with the tree on the view git, start with the session, the tree is back on git",
+    "Only your own config (its options and other plugins at the tree; the order under lazy.nvim is sessions-lazy-tree-live): quit with the tree on the view git, start with the session, the tree is back on git",
   },
 }

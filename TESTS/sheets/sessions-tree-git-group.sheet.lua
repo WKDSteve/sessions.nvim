@@ -99,6 +99,6 @@ return {
     "Before the quit and after the restart the tree reads the same: Changes open with a.txt, Untracked closed",
   },
   manual = {
-    "In the real config: close a group of the view git, quit, start with the session: the group is closed, the others open",
+    "Only your own config (its options and other plugins at the tree; the order under lazy.nvim is sessions-lazy-tree-live): close a group of the view git, quit, start with the session: the group is closed, the others open",
   },
 }

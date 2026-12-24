@@ -83,6 +83,6 @@ return {
     },
   },
   manual = {
-    "In a real terminal with your own config: nvim '+Session load <name>' shows nothing without the [sessions] prefix (the config's own notify backend is the unknown here)",
+    "In a real terminal with your own config: nvim '+Session load <name>' shows nothing without the [sessions] prefix (only its own notify backend is open; a stand-in that comes at VeryLazy is sessions-lazy-startup-live)",
   },
 }
