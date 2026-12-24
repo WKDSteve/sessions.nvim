@@ -1171,6 +1171,13 @@ return function(H)
 
     -- A tab session is deliberately invisible to the normal session list.
     H.eq(#core.list_tabs(), 1, "list_tabs sees it")
+    local wildignore, full = vim.o.wildignore, #core.list()
+    vim.o.wildignore = "*.vim,*/sroot/*"
+    local shown, shown_tabs = #core.list(), #core.list_tabs()
+    vim.o.wildignore = wildignore
+    H.ok(full > 0, "there are full sessions as well")
+    H.eq(shown, full, "'wildignore' hides no session")
+    H.eq(shown_tabs, 1, "and no tab session")
     H.excludes(table.concat(core.list(), "|"), "t1.vim", "while list() does not")
 
     -- Unlike a full load, this one leaves the other tabs alone.

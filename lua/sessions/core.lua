@@ -1118,7 +1118,8 @@ function M.list()
   -- component in cfg.root (e.g. Windows' %TEMP% for a long profile name)
   -- contains a literal "~", which glob then tries to resolve as a
   -- home-directory reference and silently returns an empty list for.
-  local files = fn.globpath(require("lib.nvim.fs.globbable")(cfg.root), "*.vim", false, true)
+  -- `true`: whatever 'wildignore' says, these are files of this plugin.
+  local files = fn.globpath(require("lib.nvim.fs.globbable")(cfg.root), "*.vim", true, true)
   table.sort(files)
   return files
 end
@@ -1130,7 +1131,8 @@ function M.list_tabs()
   if not is_dir(dir) then
     return {}
   end
-  local files = fn.globpath(require("lib.nvim.fs.globbable")(dir), "*.vim", false, true)
+  -- `true`: not filtered by 'wildignore', as in `M.list`.
+  local files = fn.globpath(require("lib.nvim.fs.globbable")(dir), "*.vim", true, true)
   table.sort(files)
   return files
 end
