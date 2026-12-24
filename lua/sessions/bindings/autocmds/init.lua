@@ -200,6 +200,44 @@ function M.enable()
     })
   end
 
+  -- One exit, one reason: what stops the autosave mostly stops the snapshot as well.
+  local refused = false
+  ---Run a save on the way out. It must not hold up the exit: an error is a reason like the others, and what is to be
+  ---said about them is for the next start.
+  ---@param name string|nil
+  ---@param save fun(): boolean, string|nil
+  local function save_on_exit(name, save)
+    local ran, ok, err = pcall(save)
+    if not ran then
+      ok, err = false, ok
+    end
+    local core = require("sessions.core")
+    if ok or refused or core.is_meant(err) then
+      return
+    end
+    refused = true
+    local named, target = pcall(core.save_target, name)
+    require("sessions.refusals").remember(named and target or name or "?", tostring(err))
+  end
+
+  if cfg.autosave or cfg.save_last then
+    local function tell()
+      vim.schedule(function()
+        require("sessions.refusals").tell(n.warn)
+      end)
+    end
+    -- Only where somebody reads it: a headless run (a script, a test) leaves it for the next one.
+    if vim.v.vim_did_enter == 1 and #api.nvim_list_uis() > 0 then
+      tell()
+    else
+      create_autocmd("UIEnter", tell, {
+        group = aug,
+        desc = "sessions.nvim: tell once what the last exit could not save",
+        once = true,
+      })
+    end
+  end
+
   if cfg.autosave then
     local file_start = started_for_file()
     create_autocmd("VimLeavePre", function()
@@ -209,10 +247,14 @@ function M.enable()
         -- when configured): autosave then targets *this* project's session
         -- instead of one name shared by every project (see core.lua's
         -- resolve() and docs/configuration.md).
-        require("sessions.core").save(nil, { autosave = true, file_start = file_start })
+        save_on_exit(nil, function()
+          return require("sessions.core").save(nil, { autosave = true, file_start = file_start })
+        end)
       elseif type(an) == "string" and an ~= "" then
         -- Opt-in: pin autosave to one fixed name regardless of project/branch.
-        require("sessions.core").save(an, { autosave = true, file_start = file_start })
+        save_on_exit(an, function()
+          return require("sessions.core").save(an, { autosave = true, file_start = file_start })
+        end)
       end
       -- an == false/nil: autosave configured off despite cfg.autosave.
     end, {
@@ -253,7 +295,7 @@ function M.enable()
   -- autosave left (and skip itself when that wrote the very same name).
   if cfg.save_last then
     create_autocmd("VimLeavePre", function()
-      pcall(require("sessions.core").save_last)
+      save_on_exit(cfg.default_name, require("sessions.core").save_last)
     end, {
       group = aug,
       desc = "sessions.nvim: snapshot the exiting session as 'last' (what :LastSession loads)",

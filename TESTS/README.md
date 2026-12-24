@@ -69,6 +69,7 @@ which is all the process-free branch resolution ever reads.
 | `literal_sidecars_spec.lua` | `$NAME` in the paths of the sidecars and the mark stores: written as it is, sidecars of an earlier version still read |
 | `windows_dollar_spec.lua` | sessions as Windows writes them, `$NAME` without a backslash: a load stays in the own folder, a variable of the user is still one, and a load that ends elsewhere is not saved over a session |
 | `control_chars_spec.lua` | a line break or another control character in the name of a folder: nothing of the name runs as a command, a save that cannot be written is refused |
+| `refusals_spec.lua` | an exit that could not save: the next start with a screen says it once, several exits do not write over each other's reason |
 | `listing_spec.lua` | the lists of sessions, tab snapshots and layouts below a root whose name is a pattern or holds `$NAME` |
 | `statusline_spec.lua` | what the component renders with and without a session, the dirty marker, and that it does not mutate the caller's options |
 | `core_spec.lua` | the whole save/load/list/delete/rename surface, the blacklist, both name-resolution rules, hooks, `relative_paths`, and tab sessions |

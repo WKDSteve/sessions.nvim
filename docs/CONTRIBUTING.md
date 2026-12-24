@@ -57,6 +57,7 @@ of mistake this plugin exists to prevent.
 | --- | --- |
 | `lua/sessions/core.lua` | Save, load, the active-session state and the dirty flag |
 | `lua/sessions/state.lua` | What survives across restarts, including the remembered last session |
+| `lua/sessions/refusals.lua` | What an exit could not save, told at the next start |
 | `lua/sessions/git.lua` | Branch resolution, and `toggle-track`'s `skip-worktree` handling |
 | `lua/sessions/meta.lua` | The `.{name}.json` sidecar |
 | `lua/sessions/buforder.lua` | The `vim.t.bufs` ordering sidecar `:mksession` cannot carry |

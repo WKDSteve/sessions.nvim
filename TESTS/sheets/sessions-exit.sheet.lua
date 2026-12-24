@@ -169,5 +169,26 @@ return {
         and _G.read(_G.STORE .. "/myrepo_main.vim"):find("b.txt", 1, true) ~= nil]],
       note = "the exit saves it",
     },
+
+    {
+      lua = [[vim.uv.fs_chmod(_G.STORE .. "/myrepo_main.vim", 292) -- 0444
+      _G.refused = function()
+        return #vim.fn.readdir(vim.fn.stdpath("state") .. "/sessions.nvim/refused")
+      end
+      _G.state = _G.proc([=[
+        _G.setup()
+        vim.cmd.edit("a.txt")
+        _G.finish()
+      ]=])]],
+      note = "the session is write-protected: the exit cannot save, and quits all the same",
+    },
+    { expect = [[_G.refused() == 1]], note = "it is kept for the next start" },
+    { lua = [[_G.forget(); _G.setup()]], note = "that one" },
+    {
+      expect = [[_G.noted("'myrepo_main' was not saved on exit")]],
+      note = "says so",
+    },
+    { expect = [[_G.refused() == 0]], note = "once" },
+    { lua = [[vim.uv.fs_chmod(_G.STORE .. "/myrepo_main.vim", 420) -- 0644]] },
   },
 }

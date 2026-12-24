@@ -58,6 +58,9 @@ local _half_loaded = nil
 ---@type string|nil
 local _strayed = nil
 
+---The reasons not to save on exit that are meant: there is nothing to tell about them.
+local NOTHING_OPEN, FILE_START, DISABLED = "no file buffer open", "started for a file, ", "disabled"
+
 ---The sessions this Neovim has loaded or saved. The exit of a Neovim started for a file writes over no other one.
 ---@type table<string, true>
 local _ours = {}
@@ -1103,7 +1106,7 @@ local function save_session(name, opts, on_tree, on_views)
   local stale = wipe_stale()
 
   if snapshot and not has_restorable_buffer() then
-    return false, "no file buffer open"
+    return false, NOTHING_OPEN
   end
 
   local si = resolve(name, true) -- save: auto-resolve a project/branch name when unnamed
@@ -1118,7 +1121,7 @@ local function save_session(name, opts, on_tree, on_views)
     and not has_restorable_buffer()
     and (M.is_snapshot_slot(si.name) or fn.filereadable(si.path) == 1)
   then
-    return false, "no file buffer open"
+    return false, NOTHING_OPEN
   end
 
   -- `nvim README` in a project is a look at one file, not the workspace: its autosave put that one file in the place
@@ -1131,7 +1134,7 @@ local function save_session(name, opts, on_tree, on_views)
     and not _ours[si.name]
     and fn.filereadable(si.path) == 1
   then
-    return false, ("started for a file, '%s' was not loaded"):format(si.name)
+    return false, FILE_START .. ("'%s' was not loaded"):format(si.name)
   end
 
   -- The exit snapshot still goes to its own slot, unless that is the session that failed to load.
@@ -1268,9 +1271,24 @@ end
 function M.save_last()
   local cfg = require("sessions.config").cfg
   if not cfg.save_last then
-    return false, "disabled"
+    return false, DISABLED
   end
   return M.save(cfg.default_name, { snapshot = true })
+end
+
+---Whether an exit that `M.save` or `M.save_last` answered with `reason` is one that was not to save anything.
+---@param reason string|nil
+---@return boolean
+function M.is_meant(reason)
+  return reason == NOTHING_OPEN
+    or reason == DISABLED
+    or (reason or ""):sub(1, #FILE_START) == FILE_START
+end
+
+---@param name string|nil
+---@return string  the session a save with `name` goes to
+function M.save_target(name)
+  return resolve(name, true).name
 end
 
 ---Whether `name` is the exit-snapshot slot (`default_name` while `save_last`

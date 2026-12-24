@@ -187,6 +187,16 @@ function M.check()
     vim.health.warn("sessionoptions is empty", { "Set vim.o.sessionoptions or cfg.sessionoptions" })
   end
 
+  -- what an exit could not save: told at this start, or not told yet
+  local refusals = require("sessions.refusals")
+  local known = refusals.known()
+  if #known == 0 then
+    vim.health.ok("no exit was refused its save")
+  end
+  for _, refusal in ipairs(known) do
+    vim.health.warn(refusals.describe(refusal))
+  end
+
   -- commands
   vim.health.start("sessions.nvim — commands")
   if vim.fn.exists(":Session") == 2 then

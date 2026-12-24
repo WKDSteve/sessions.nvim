@@ -133,6 +133,7 @@ that keeps its own sidecar (`.<name>.<what>.json`) move or remove it; a failed r
 | --- | --- | --- |
 | `SessionsNvim` | `DirChanged` | Forget the tracked current session on `:cd` |
 | `SessionsNvim` | `VimEnter` | Autoload the session (`autoload`), and seed the marks list once (`marks.enable`) |
+| `SessionsNvim` | `UIEnter` | Tell once what the last exit could not save (`autosave` or `save_last`) |
 | `SessionsNvim` | `VimLeavePre` | Autosave (`autosave`), snapshot as `last` (`save_last`), flush pending mark positions (`marks.enable`) |
 | `SessionsNvim` | `BufAdd`, `BufDelete`, `WinNew`, `WinClosed`, `TabNewEntered`, `TabClosed` | Mark the session dirty for the statusline (only with `autosave`) |
 | `SessionsNvim` | `BufLeave` | Record the cursor position of a marked file (`marks.enable`) |

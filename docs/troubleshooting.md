@@ -61,9 +61,19 @@ that this is the session now) or the load of another session ends that.
 folder or file (or a CTRL-V at its end) the rest of the name would be a
 command of its own when the session is loaded, so such a save is refused and
 the session that is there stays as it is; the autosave on exit does the same
-without a message. Close that file, or rename it. A session saved that way by
+and tells at the next start. Close that file, or rename it. A session saved that way by
 an earlier version is not loaded ("a name with a line break tore the session
 apart"). With `relative_paths` only names below the working directory count.
+
+## "'...' was not saved on exit (...)" after a start
+
+An exit does not wait for anybody, so what stopped its save (a load that
+failed half-way or ended in another folder, a write-protected or full disk, a
+line break in a name) is kept in `stdpath("state")/sessions.nvim/refused/`,
+one file per exit, and told once by the next Neovim with a screen. Until that
+one is closed `:checkhealth sessions` lists it, too. An exit that was not to
+save anything says nothing: autosave off, no file open (or only blacklisted
+ones), or `nvim <file>` in a project whose session was not loaded.
 
 ## "could not write the ... sidecar" after a save
 
