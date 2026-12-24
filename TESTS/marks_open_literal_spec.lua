@@ -3,7 +3,7 @@
 
 return function(H)
   local NAME = "SESSIONS_NVIM_OPEN_SPEC"
-  local MARK = "let g:sessions_open_spec = 1"
+  local MARK = "let sessions_open_spec = 1" -- a global variable; without `g:`, as Windows takes no `:` in a name
   local names = { "a b", "$" .. NAME, "+" .. MARK, "50%", "a#b", "a'b" }
   if vim.fn.has("win32") == 0 then
     -- the last one: `:edit` reads "`=" in its argument as the start of an expression, escaped or not
