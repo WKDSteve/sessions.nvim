@@ -72,6 +72,30 @@ return function(H)
   H.falsy(api.nvim_buf_is_valid(blank), "one without text is dropped, as after a load")
   H.eq(#dropped, 1, "and only that one is reported")
 
+  -- a file that cannot be asked about is not a deleted one ------------------------
+  local asleep = open("one.txt")
+  local real_stat = vim.uv.fs_stat
+  ---@param code string
+  ---@return string[]
+  local function save_with(code)
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.uv.fs_stat = function(path, ...)
+      if vim.fs.basename(path) == "one.txt" then
+        return nil, code .. ": stubbed", code
+      end
+      return real_stat(path, ...)
+    end
+    local done, _, _, stale = pcall(core.save, "asleep")
+    vim.uv.fs_stat = real_stat
+    H.ok(done)
+    return stale
+  end
+  for _, code in ipairs({ "EACCES", "EIO", "ENOTCONN" }) do
+    H.eq(#save_with(code), 0, code .. ": nothing is dropped")
+    H.ok(api.nvim_buf_is_valid(asleep), code .. ": the buffer stays")
+  end
+  H.eq(#save_with("ENOENT"), 1, "a file that is gone is dropped as before")
+
   vim.cmd("silent! %bwipeout!")
   cleanup()
 end

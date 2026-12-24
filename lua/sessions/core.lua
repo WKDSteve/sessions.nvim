@@ -506,6 +506,16 @@ local function is_address(bufnr, name)
 end
 
 ---@internal
+---Whether there is no file `path`. One that cannot be asked about right now (a network mount that does not answer, a
+---folder without permission) is not gone: its buffers would be closed and drop out of the session for good.
+---@param path string
+---@return boolean
+local function is_gone(path)
+  local stat, _, code = uv.fs_stat(path)
+  return stat == nil and (code == "ENOENT" or code == "ENOTDIR")
+end
+
+---@internal
 ---Force-delete any listed, unmodified buffer whose backing file no longer
 ---exists on disk -- deleted or moved outside Neovim since the buffer was
 ---opened. Run before a save so the session file is never written pointing
@@ -527,7 +537,7 @@ local function wipe_stale(scope_tab)
       local name = api.nvim_buf_get_name(b)
       if
         name ~= ""
-        and uv.fs_stat(name) == nil
+        and is_gone(name)
         and not is_address(b, name)
         and (bo[b].buflisted or shown_in_split(b))
         and not (scope_tab and shown_outside_tab(b, scope_tab))
