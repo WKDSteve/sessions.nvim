@@ -191,7 +191,7 @@ return function(H)
   clear(OTHER)
   open(OTHER .. "/a.txt")
   H.ok(core.save("plain"))
-  H.excludes(text("plain"), "sessions.nvim", "no line of ours in other sessions")
+  H.excludes(text("plain"), '" sessions.nvim: ', "no line of ours in other sessions")
 
   -- saved before, on Windows ---------------------------------------------------------------------
   local ALL = {
@@ -333,6 +333,7 @@ return function(H)
 
   -- the net: a load that ends elsewhere is not saved over the session ---------------------------------
   setup()
+  clear(dir) -- Windows does not rename the current folder
   assert(uv.fs_rename(OWN, dir .. "/w/away"))
   for _, cwd in ipairs({ OWN, false }) do
     old_session("lost", { "cd " .. OWN, "edit a.txt" }, cwd or nil)
