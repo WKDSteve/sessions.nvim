@@ -106,6 +106,26 @@ function M.float_confirm(question, callback)
   hand_rolled_confirm(question, callback)
 end
 
+---@internal
+---Whether Neovim was started for files (`nvim README`). A directory (`nvim .`) opens the project, as a bare `nvim` does.
+---@return boolean
+local function started_for_file()
+  -- `v:argf` is the command line; the argument list changes (`:args`, `%argdel` in a session). An older Neovim has
+  -- only that one: hence read while the plugin is set up.
+  local files = vim.v.argf
+  if type(files) ~= "table" then
+    files = fn.argv(-1)
+  end
+  for _, file in
+    ipairs(files --[[@as string[] ]])
+  do
+    if fn.isdirectory(file) == 0 then
+      return true
+    end
+  end
+  return false
+end
+
 ---Register the `VimEnter` autoload and `VimLeavePre` autosave autocmds
 ---(plus the dirty-tracking structural autocmds) per `cfg.autoload`/`cfg.autosave`.
 ---@return nil
@@ -181,6 +201,7 @@ function M.enable()
   end
 
   if cfg.autosave then
+    local file_start = started_for_file()
     create_autocmd("VimLeavePre", function()
       local an = cfg.autosave_name
       if an == true then
@@ -188,10 +209,10 @@ function M.enable()
         -- when configured): autosave then targets *this* project's session
         -- instead of one name shared by every project (see core.lua's
         -- resolve() and docs/configuration.md).
-        require("sessions.core").save(nil, { autosave = true })
+        require("sessions.core").save(nil, { autosave = true, file_start = file_start })
       elseif type(an) == "string" and an ~= "" then
         -- Opt-in: pin autosave to one fixed name regardless of project/branch.
-        require("sessions.core").save(an, { autosave = true })
+        require("sessions.core").save(an, { autosave = true, file_start = file_start })
       end
       -- an == false/nil: autosave configured off despite cfg.autosave.
     end, {
