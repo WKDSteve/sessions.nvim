@@ -50,6 +50,17 @@ return function(H)
   )
   H.eq(marks.resolve_spec({ "$HOME" }) ~= "", true, "$HOME expands")
 
+  -- a file whose name holds the name of a variable is that file
+  do
+    local dollar = dir .. "/$HOME.md"
+    vim.fn.writefile({ "x" }, dollar)
+    if dollar:sub(1, 1) == "/" then
+      H.eq(marks.canon(dollar), vim.uv.fs_realpath(dollar), "an existing $HOME.md is not expanded")
+    else
+      H.ok(vim.uv.fs_stat(dollar), "the fixture exists (a drive letter: the name is expanded)")
+    end
+  end
+
   -- the leading $NAME goes through lib.nvim's named-roots registry: $REPOS_DIR
   -- and a root another plugin registered both resolve; an unset registry root
   -- skips the spec ("") instead of staying a literal.
