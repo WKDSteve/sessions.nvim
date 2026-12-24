@@ -118,6 +118,11 @@ return function(H)
     open(TORN .. "/b.txt")
     open(dir .. "/a.txt")
   end)
+  refused("a file that is called like a drive", function()
+    put(dir .. "/C:\n", "text")
+    open("C:\n") -- as it is typed: `:mksession` writes it without the folder
+    open(dir .. "/a.txt")
+  end)
   refused("the folder of a window", function()
     vim.cmd("split")
     vim.api.nvim_cmd({ cmd = "lcd", args = { TORN }, magic = { file = false, bar = false } }, {})
@@ -156,11 +161,32 @@ return function(H)
     H.eq(vim.fn.tabpagenr("$"), 1)
     nothing_ran(msg)
   end
+  -- a drive in front does not make it whole: with slashes, before a line that is no command, or escaped
+  for _, path in ipairs({
+    "C:/work/x\\",
+    "C:/\\",
+    "C:\\",
+    "C:\\work\\",
+    "C:\\\\work\\",
+    "C:\\ work\\",
+  }) do
+    local by_hand = path == "C:\\" or path:find("^C:\\%w")
+    local follow = by_hand and "so.evil" or "enew"
+    put(ROOT .. "/torn.vim", ("badd +1 %s\n%s\nedit %s/a.txt\n"):format(path, follow, dir))
+    clear(dir)
+    local ok, err = core.load("torn")
+    H.falsy(ok, path)
+    H.contains(tostring(err), "line break", path)
+    nothing_ran(path)
+  end
   -- what only looks like one
   for _, text in ipairs({
     "badd +1 " .. dir .. "/a\\\\\nbadd +1 " .. dir .. "/a.txt\nedit " .. dir .. "/a.txt\n",
     "let g:sessions_spec_dir = 'cd C:\\'\nedit " .. dir .. "/a.txt\n",
     "if 0\nlcd C:\\work\\\nendif\nedit " .. dir .. "/a.txt\n",
+    'if 0\ncd C:\\\n\nbadd +1 C:\\my work\\\n" a comment\nlcd C:\\a\\\n%argdel\nendif\nedit '
+      .. dir
+      .. "/a.txt\n",
   }) do
     put(ROOT .. "/whole.vim", text)
     clear(dir)

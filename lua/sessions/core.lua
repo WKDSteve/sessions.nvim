@@ -545,18 +545,49 @@ local function mark_dollars(content)
   return content
 end
 
+---The commands a line of a session script starts with.
+local COMMANDS = {}
+for command in
+  ([[
+    arglocal argglobal argdel argadd badd balt buffer call cd doautoall edit else elseif endif enew exe execute file
+    if lcd let nohlsearch normal only resize set setlocal silent split tabnew tabnext tabonly tabrewind tcd unlet vsplit
+    wincmd
+  ]]):gmatch("%l+")
+do
+  COMMANDS[command] = true
+end
+
+---@internal
+---Whether `path`, which ends in a backslash, is one of Windows that somebody wrote: `D:\work\`. `:mksession` writes `/`
+---there and a backslash only before a character it escapes, never before a letter or digit. `D:\` alone may be either:
+---what follows a line break in a name is hardly a command.
+---@param path string
+---@param following string  The line after it
+---@return boolean
+local function written_by_hand(path, following)
+  if not path:find("^%a:\\[%w_]") and not path:find("^%a:\\$") then
+    return false
+  end
+  return following:find("^%s*$") ~= nil
+    or following:find('^%s*"') ~= nil
+    or COMMANDS[following:match("^%s*[%%$]?%d*(%l+)!?%f[%s%z]")] == true
+end
+
 ---@internal
 ---A path with a line break in its name: `:mksession` writes it as it is, and what follows the break is a command of
 ---its own (as is, the other way round, the line after a name that ends in a CTRL-V a part of that name).
 ---@param content string
+---@param stored boolean  Whether it may have been edited since it was saved
 ---@return string|nil line  the first such line
-local function torn_line(content)
-  for line in content:gmatch("[^\n]+") do
+local function torn_line(content, stored)
+  for line, after in content:gmatch("([^\n]+)\n?()") do
     local head, path = split_path(line)
     if head then
-      -- `cd D:\work\`, written by hand, is whole
-      local by_hand = path:find("^%a:[/\\]") and path:sub(-1) == "\\"
-      if not by_hand and (#path:match("\\*$") % 2 == 1 or #path:match("\22*$") % 2 == 1) then
+      local cut = #path:match("\\*$") % 2 == 1
+      if cut and stored and written_by_hand(path, content:match("^[^\n]*", after)) then
+        cut = false
+      end
+      if cut or #path:match("\22*$") % 2 == 1 then
         return line
       end
     elseif
@@ -571,7 +602,7 @@ end
 ---@param path string  A stored session
 ---@return string|nil err  why it must not be sourced
 local function refusal(path)
-  local line = torn_line(require("lib.nvim.fs.read")(path) or "")
+  local line = torn_line(require("lib.nvim.fs.read")(path) or "", true)
   return line
     and ("not loaded, a name with a line break tore the session apart, and the rest of the name would run as a command: %s"):format(
       vim.inspect(line)
@@ -902,7 +933,7 @@ local function write_session(path, cwd)
   if ok then
     local content
     content, err = require("lib.nvim.fs.read")(tmp)
-    local torn = content and torn_line(content)
+    local torn = content and torn_line(content, false)
     if torn then
       content, err =
         nil,
