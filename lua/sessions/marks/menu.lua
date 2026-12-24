@@ -610,9 +610,16 @@ local function open_telescope()
       sorter = conf.generic_sorter({}),
       previewer = conf.file_previewer({}),
       attach_mappings = function(pb, map)
+        -- What is selected in THIS picker, nil until its list is there. action_state.get_selected_entry() is one global
+        -- for all pickers and still names the entry of the last one until then.
+        local function selected_entry()
+          local picker = action_state.get_current_picker(pb)
+          return picker and picker:get_selection()
+        end
+
         local function with(cmd)
           return function()
-            local e = action_state.get_selected_entry()
+            local e = selected_entry()
             actions.close(pb)
             if e then
               open_with(cmd, e.path)

@@ -84,8 +84,12 @@ return function(H)
       },
     },
     ["telescope.actions.state"] = {
-      get_selected_entry = function()
-        return { value = { name = "last" } }
+      get_current_picker = function()
+        return {
+          get_selection = function()
+            return { value = { name = "last" } }
+          end,
+        }
       end,
     },
     ["telescope.previewers"] = { new_buffer_previewer = quiet },
