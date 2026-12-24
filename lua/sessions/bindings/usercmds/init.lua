@@ -730,12 +730,17 @@ function M.toggle_track(name)
   -- plain upward filesystem search answers the same question with stat()
   -- calls only. `.git` is matched as directory *and* file so worktrees and
   -- submodules resolve correctly.
-  local found = vim.fs.find(".git", { path = cfg.root, upward = true, limit = 1 })
+  -- Upward from the real folder: the root is often a link into a dotfiles repository.
+  local real_root = (vim.uv or vim.loop).fs_realpath(cfg.root) or cfg.root
+  local found = vim.fs.find(".git", { path = real_root, upward = true, limit = 1 })
   local git_root = found and found[1] and vim.fs.dirname(found[1]) or ""
   if git_root == "" then
     n().error("session root is not inside a git repo (required for :Session toggle-track)")
     return
   end
+
+  -- git refuses a path that enters its work tree through a link.
+  file = real_root .. "/" .. name .. ".vim"
 
   -- The two remaining steps genuinely need git. They used to run through
   -- `vim.system():wait()` / `vim.fn.system()`, which froze the UI for the

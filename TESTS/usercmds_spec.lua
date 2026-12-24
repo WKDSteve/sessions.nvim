@@ -371,6 +371,28 @@ return function(H)
     H.contains(last(), "error: git command failed", "as an error")
     exit_code = 0
 
+    -- A root that is a link into a repository (dotfiles): the search starts at the real folder, and git
+    -- gets the real path (it refuses one that enters its work tree through a link).
+    local cfg = require("sessions.config").cfg
+    local plain_root, link = cfg.root, vim.fn.tempname()
+    if vim.uv.fs_symlink(vim.uv.fs_realpath(plain_root), link, { dir = true }) then
+      local answer_find, searched = vim.fs.find, nil
+      vim.fs.find = function(names, opts)
+        searched = opts.path
+        return answer_find(names, opts)
+      end
+      calls, said = {}, {}
+      cfg.root = link
+      usercmds.toggle_track("renamed")
+      cfg.root = plain_root
+      vim.fs.find = answer_find
+      H.ok(wait_for_messages(1), "a linked root reports as well")
+      vim.uv.fs_unlink(link)
+      local real = vim.uv.fs_realpath(plain_root)
+      H.eq(searched, real, "a linked root is searched from its target")
+      H.eq(calls[2].cmd[#calls[2].cmd], real .. "/renamed.vim", "git gets the real path")
+    end
+
     -- No name: the active session, else default_name.
     calls, said = {}, {}
     usercmds.toggle_track(nil)
