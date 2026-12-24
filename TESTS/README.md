@@ -72,6 +72,7 @@ which is all the process-free branch resolution ever reads.
 | `load_errors_spec.lua` | a load that fails says so, from the autoload and from both picker backends |
 | `window_dir_spec.lua` | walking through windows with a directory of their own does not forget the active session |
 | `marks_safety_spec.lua` | what must not cost a mark or typed text: a store that does not decode, the edit menu closed over a list another Neovim changed, a jump to the file one is typing in |
+| `portable_names_spec.lua` | `relative_paths` in folders with a space, `%`, `#` or an umlaut in the name, saved there and loaded there |
 | `picker_spec.lua` | what `:SessionLoad` hands a backend and what its actions do: item list, preview text, delete bookkeeping, and the fallback chain when nothing is installed |
 | `health_spec.lua` | the `:checkhealth` report, per dependency present and absent |
 | `keymaps_spec.lua` | the opt-in mappings: what is declared vs. bound, the unmappable names, and the computed which-key prefix |
