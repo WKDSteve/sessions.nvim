@@ -200,7 +200,8 @@ function M.list()
   -- component in cfg.root (e.g. Windows' %TEMP% for a long profile name)
   -- contains a literal "~", which glob then tries to resolve as a
   -- home-directory reference and silently returns an empty list for.
-  local files = fn.globpath(require("lib.nvim.fs.globbable")(dir), "*.json", false, true)
+  -- `true`: whatever 'wildignore' says, these are files of this plugin.
+  local files = fn.globpath(require("lib.nvim.fs.globbable")(dir), "*.json", true, true)
   table.sort(files)
   return files
 end

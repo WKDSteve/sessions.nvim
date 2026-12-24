@@ -153,6 +153,11 @@ return function(H)
     return vim.fn.fnamemodify(p, ":t:r")
   end, layout.list())
   H.eq(table.concat(names, ","), "alpha,beta,three", "list is sorted and holds every saved layout")
+  local wildignore = vim.o.wildignore
+  vim.o.wildignore = "*.json"
+  local shown = #layout.list()
+  vim.o.wildignore = wildignore
+  H.eq(shown, 3, "whatever 'wildignore' hides elsewhere")
 
   -- delete --------------------------------------------------------------------
   local del_ok, del_path = layout.delete("beta")
