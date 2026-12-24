@@ -138,6 +138,44 @@ return function(H)
   H.eq(cwds[1], OWN, "it is read in the own repository")
   H.eq(cwds[2], OWN, "and set there")
 
+  -- a load from elsewhere goes on in the folder of the session --------------------------------
+  if vim.fn.has("win32") == 1 then
+    print("n/a  loading a session of a $NAME folder: `:edit` puts the variable in on Windows")
+  else
+    for _, relative in ipairs({ false, true }) do
+      setup({ relative_paths = relative })
+      vim.cmd("silent! %bwipeout!")
+      cd(OWN)
+      open(OWN .. "/src/a.txt")
+      H.ok(core.save("mine"))
+      H.ok(core.save_tab("part"))
+      vim.cmd("silent! %bwipeout!")
+      cd(relative and OWN or dir)
+      local stored = H.read(dir .. "/sroot/mine.vim")
+      H.ok(core.load("mine"))
+      H.eq(uv.cwd(), OWN, "the working directory is the own folder")
+      H.eq(vim.api.nvim_buf_get_name(0), OWN .. "/src/a.txt", "with the own file")
+      if not relative then
+        H.eq(vim.v.this_session, dir .. "/sroot/mine.vim", "v:this_session is the stored file")
+        cd(dir)
+        H.ok(core.load_tab("part"))
+        H.eq(uv.cwd(), OWN, "the same for a tab snapshot")
+        vim.cmd("tabclose")
+      end
+      H.eq(H.read(dir .. "/sroot/mine.vim"), stored, "the stored file is not changed")
+      H.eq(vim.env.SESSIONS_NVIM_DIR_1, nil, "no variable is left behind")
+    end
+    -- a variable the user wrote for a moved folder is one
+    vim.env.SESSIONS_SPEC_NEW = OTHER
+    setup({ root_remap = { ["/moved/away"] = "$SESSIONS_SPEC_NEW" } })
+    put(dir .. "/sroot/remapped.vim", "cd /moved/away/src")
+    cd(dir)
+    H.ok(core.load("remapped"))
+    H.eq(uv.cwd(), OTHER .. "/src", "root_remap is expanded")
+    vim.env.SESSIONS_SPEC_NEW = nil
+    cd(dir)
+  end
+
   -- ordinary projects keep their names ------------------------------------------------------
   setup()
   for name, want in pairs({
