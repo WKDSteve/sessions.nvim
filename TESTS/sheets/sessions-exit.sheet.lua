@@ -144,5 +144,30 @@ return {
       expect = [[_G.state.current == vim.NIL and vim.deep_equal(_G.state.shown, { "a.txt" })]],
       note = "no autoload",
     },
+    {
+      expect = [[_G.read(_G.STORE .. "/myrepo_main.vim"):find("b.txt", 1, true) ~= nil
+        and _G.read(_G.STORE .. "/myrepo_main.vim"):find("a.txt", 1, true) == nil]],
+      note = "and its exit leaves the project's session alone",
+    },
+    {
+      expect = [[_G.read(_G.STORE .. "/last.vim"):find("a.txt", 1, true) ~= nil]],
+      note = "last.vim has it",
+    },
+    {
+      lua = [[_G.state = _G.proc([=[
+        _G.setup()
+        vim.api.nvim_create_autocmd("VimEnter", { callback = function()
+          vim.cmd("Session load myrepo_main")
+          vim.cmd.vsplit("a.txt")
+        end })
+        _G.finish()
+      ]=], { args = { "a.txt" } })]],
+      note = "nvim a.txt, but the session is loaded by hand",
+    },
+    {
+      expect = [[_G.read(_G.STORE .. "/myrepo_main.vim"):find("a.txt", 1, true) ~= nil
+        and _G.read(_G.STORE .. "/myrepo_main.vim"):find("b.txt", 1, true) ~= nil]],
+      note = "the exit saves it",
+    },
   },
 }

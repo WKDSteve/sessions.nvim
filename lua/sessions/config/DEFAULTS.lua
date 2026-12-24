@@ -29,6 +29,8 @@ return {
   -- despite `autosave = true`. Was a fixed string ("last") by default,
   -- which meant leaving any project silently overwrote every other
   -- project's autosave in that one shared slot -- see docs/configuration.md.
+  -- Started for a file (`nvim README`), the exit overwrites no session that
+  -- was not loaded or saved in that Neovim.
   autosave_name = true,
   -- On exit, always also write the session `default_name` ("last"): the
   -- snapshot `:LastSession` loads -- the editor as you left it, whatever the

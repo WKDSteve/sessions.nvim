@@ -285,6 +285,11 @@ aware just like a bare `:Session save`, so leaving one project doesn't
 clobber another's autosave in a shared fixed slot; a string pins it to that
 one name regardless of project.
 
+A Neovim started for a file (`nvim README`) is a look at that file, not the
+workspace: its exit does not overwrite an existing session, unless you loaded or
+saved that session in it. Without one yet, it is written; `nvim .` and a bare
+`nvim` save as always. The `last` snapshot has the file either way.
+
 - **Module:** `lua/sessions/bindings/autocmds/init.lua`
 - **Config:** `opts.autoload` (default `false`; `"ask"` shows a floating
   y/n confirmation before loading instead of loading silently),

@@ -16,6 +16,10 @@ next time — no `:Session save` needed unless you want a *named* session to
 come back to deliberately (a milestone, a specific investigation) rather
 than just "wherever I left off".
 
+One exception: a Neovim started for a file (`nvim README`) leaves the session the
+project already has alone, so a quick look does not replace it. `:Session load`
+or `:Session save` in it makes it the workspace, and the exit saves it again.
+
 ## `nvim +LastSession` vs. `nvim '+Session load'`
 
 Both need `lazy = false` (or another eager-load trigger active at startup)

@@ -42,8 +42,10 @@ require("sessions").setup({
 
 Then use it:
 ```bash
-nvim src/main.lua        # work, then exit (autosaved under this project/branch's name,
+nvim                     # work, then exit (autosaved under this project/branch's name,
                          # plus a `last` snapshot of exactly how you left things)
+nvim src/main.lua        # the same, but a session the project already has is only
+                         # overwritten once you loaded or saved it in this Neovim
 nvim +LastSession        # restore that snapshot
 ```
 
