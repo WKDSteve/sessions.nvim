@@ -50,7 +50,8 @@ require("sessions").setup({
   --   "name"  -- pin autosave to this one fixed session regardless of
   --             project/branch (the old default's behavior).
   --   false   -- no autosave despite autosave = true.
-  -- An exit with no real file buffer open never overwrites an existing session.
+  -- An exit with no real file buffer open never overwrites an existing session, and neither does one
+  -- after a load that failed half-way (until a load succeeds or you save by hand).
   autosave_name = true,
 
   -- On exit, ALWAYS also write the session `default_name` ("last"): the
@@ -120,7 +121,8 @@ require("sessions").setup({
     on_load = nil, -- fun(name: string, path: string)
   },
 
-  -- Buffers matching these are wiped before :mksession.
+  -- Buffers matching these are wiped before :mksession. A file with unsaved changes stays open and is
+  -- recorded, except in the save of an exit.
   blacklist = {
     buftypes  = { "quickfix", "nofile", "prompt" },
     filetypes = { "gitcommit", "gitrebase" },
@@ -207,7 +209,9 @@ When no explicit name is given, the name is resolved from context:
 | false | false | `last` (default_name) |
 
 Unsafe filename characters (`/`, `\`, spaces) are replaced with `-` or `_`.
-`feature/login` → `feature-login`.
+`feature/login` → `feature-login`. A name without any ASCII letter or digit
+(`日本`) becomes a short hash of itself, so two such projects or branches do not
+share a session.
 
 The naming table above governs `:Session load [name]` when a name *is*
 given, and `:Session save [name]` (no name given) *only while nothing is
@@ -222,7 +226,9 @@ forgotten on `:cd`/`:tcd`/`:lcd` (a `DirChanged` autocmd) — switching to an
 unrelated project without loading/saving a session there first means the
 next bare `:Session save` re-derives fresh from that project's own
 name/branch, rather than silently overwriting whatever session was current
-before you left. `:Session save-tab [name]` never consults this at all
+before you left. Walking into a window or tab that has a directory of its own
+does not forget a session under a name of its own (`nvim_main_2`).
+`:Session save-tab [name]` never consults this at all
 (a tab snapshot is always named from project/branch, independent of
 whichever full session, if any, is current). A bare `:Session load` (no
 name) and autoload instead resolve in this order:

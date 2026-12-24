@@ -218,3 +218,9 @@ for a per-directory harpoon setup, where the key is the directory.
 
 Harpoon itself is never touched, read-only included: the two can run side by
 side while you decide.
+
+## A store that does not decode
+
+`global.json` and `pins.json` can be edited by hand. One that is no valid JSON
+afterwards reads as an empty list; the next change moves it aside to
+`<name>.broken-<time>` and says so, instead of writing over it.
