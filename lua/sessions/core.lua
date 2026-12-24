@@ -581,6 +581,10 @@ end
 ---@return boolean ok
 ---@return string|nil err
 local function write_session(path, cwd)
+  -- Replacing the file does not ask for its write permission, `:mksession!` did (E190).
+  if uv.fs_stat(path) and not uv.fs_access(path, "W") then
+    return false, "the session file is write-protected: " .. path
+  end
   -- A short name: on Windows it counts against MAX_PATH like the one of the session.
   local tmp = ("%s/.s%d-%d.tmp"):format(
     fn.fnamemodify(path, ":h"),
