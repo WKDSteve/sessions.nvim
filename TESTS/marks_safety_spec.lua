@@ -77,5 +77,36 @@ return function(H)
   H.eq(#aside(marks.store_path()), 1, "a file with another content is kept, too")
   restore()
 
+  -- the edit menu over a list another Neovim changes ------------------------------
+  local menu = require("sessions.marks.menu")
+  local d = file("d.txt")
+  marks.set_paths({ a, b })
+  ---@return integer buf
+  local function open()
+    return assert(menu.open_edit())
+  end
+  local function leave()
+    vim.api.nvim_win_close(0, true)
+    vim.wait(1000, function()
+      return not menu.is_open()
+    end)
+  end
+
+  open()
+  marks.set_paths({ b, a, d }) -- as another Neovim does
+  leave()
+  H.eq(listed(), "b.txt,a.txt,d.txt", "a menu that was only looked at writes nothing")
+
+  marks.set_paths({ a, b })
+  local buf = open()
+  H.ok(marks.add(d)) -- as another Neovim does
+  vim.api.nvim_buf_set_lines(buf, 0, 1, false, {})
+  vim.cmd("silent write")
+  H.eq(listed(), "b.txt,d.txt", "an edit drops its line and keeps what came from elsewhere")
+  H.eq(vim.api.nvim_buf_line_count(buf), 2, "which the menu shows from then on")
+  vim.api.nvim_buf_set_lines(buf, 1, 2, false, {})
+  leave()
+  H.eq(listed(), "b.txt", "and can be deleted there")
+
   cleanup()
 end

@@ -124,6 +124,24 @@ end
 local PENDING = {}
 
 ---@internal
+---The entries the menu showed when it was opened or last saved, by buffer. What the store holds beyond them was added
+---elsewhere meanwhile (another Neovim, `:Session marks add`), not deleted here.
+---@type table<integer, table<string, true>>
+local SHOWN = {}
+
+---@internal
+---@param items { path: string }[]
+---@return table<string, true>
+local function keys_of(items)
+  local normkey = require("lib.nvim.fs.normkey")
+  local out = {}
+  for _, it in ipairs(items) do
+    out[normkey(it.path, { realpath = true })] = true
+  end
+  return out
+end
+
+---@internal
 ---The pinned entries that `lines` no longer contain, each confirmed with
 ---the user through the shared dialog (one question at a time). Calls
 ---`done(lines)` once with the lines to persist -- a declined removal is put
@@ -206,9 +224,27 @@ local function apply(buf, done)
   if PENDING[buf] or not vim.api.nvim_buf_is_valid(buf) then
     return
   end
+  -- Looked at and left: writing the lines back would undo what another Neovim did to the list meanwhile.
+  if not vim.bo[buf].modified then
+    if done then
+      done(marks.list())
+    end
+    return
+  end
   PENDING[buf] = true
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local before = #lines
+  if SHOWN[buf] then
+    local here = keys_of(vim.tbl_map(function(line)
+      return { path = vim.trim(line) }
+    end, lines))
+    for _, it in ipairs(marks.list()) do
+      local key = next(keys_of({ it }))
+      if key and not SHOWN[buf][key] and not here[key] then
+        lines[#lines + 1] = it.path
+      end
+    end
+  end
   local tick = vim.api.nvim_buf_get_changedtick(buf)
   local ok, err = pcall(confirm_pinned_removals, lines, function(out)
     PENDING[buf] = nil
@@ -230,6 +266,7 @@ local function apply(buf, done)
       vim.api.nvim_buf_set_lines(buf, at, at, false, kept)
     end
     local items = marks.set_paths(out)
+    SHOWN[buf] = alive and keys_of(items) or nil
     if untouched then
       vim.bo[buf].modified = false
     end
@@ -296,6 +333,7 @@ function M.open_edit()
   vim.wo[win].number = true
   vim.wo[win].cursorline = true
   STATE.buf, STATE.win = buf, win
+  SHOWN = { [buf] = keys_of(items) }
 
   -- Computed once for the lifetime of this menu session, not per keystroke
   -- (PERF-93) -- pins/defaults cannot change from inside this buffer.
