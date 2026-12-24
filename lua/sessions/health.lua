@@ -12,10 +12,10 @@ function M.check()
   vim.health.start("sessions.nvim")
 
   -- Neovim version
-  if vim.fn.has("nvim-0.9") == 1 then
-    vim.health.ok("Neovim >= 0.9")
+  if vim.fn.has("nvim-0.11") == 1 then
+    vim.health.ok("Neovim >= 0.11")
   else
-    vim.health.error("Neovim 0.9+ required (vim.health API)", { "Upgrade Neovim to 0.9+" })
+    vim.health.error("Neovim 0.11+ required (by lib.nvim)", { "Upgrade Neovim to 0.11+" })
   end
 
   -- vim.json (used for metadata)

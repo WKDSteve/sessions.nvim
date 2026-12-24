@@ -45,7 +45,7 @@ primitives (|:mksession| / |:source|). Key features:
 ==============================================================================
 2. REQUIREMENTS                                         *sessions-requirements*
 
-  - Neovim 0.9+
+  - Neovim 0.11+
   - lib.nvim — REQUIRED: the |:Session|/|:LastSession| commands are built on
     lib.nvim.bindings.usercmd.composer. lib.nvim.notify, lib.nvim.bindings.keymap, and
     lib.nvim.git stay soft-guarded (used when available, native fallback
