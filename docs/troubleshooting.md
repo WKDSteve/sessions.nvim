@@ -55,6 +55,16 @@ when that folder is gone and `NAME` is an environment variable. The autosave
 on exit writes over no session after such a load. `:Session save` (you decide
 that this is the session now) or the load of another session ends that.
 
+## "... has a line break ... in its name, which `:mksession` cannot write"
+
+`:mksession` writes a path into one line. With a line break in the name of a
+folder or file (or a CTRL-V at its end) the rest of the name would be a
+command of its own when the session is loaded, so such a save is refused and
+the session that is there stays as it is; the autosave on exit does the same
+without a message. Close that file, or rename it. A session saved that way by
+an earlier version is not loaded ("a name with a line break tore the session
+apart"). With `relative_paths` only names below the working directory count.
+
 ## "could not write the ... sidecar" after a save
 
 Next to each session file sessions.nvim keeps hidden sidecars:

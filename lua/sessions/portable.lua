@@ -18,6 +18,30 @@ local M = {}
 
 local PLACEHOLDER = "{{SESSION_ROOT}}"
 
+---A control character in a path that is put into a script stands there by its number: a line break would end the
+---command, and what follows it in the name would be the next one. `M.decode` turns it back once the line is read.
+---@param path string  With or without a backslash before the character
+---@return string
+local function encode(path)
+  return (
+    path:gsub("\\?(%c)", function(char)
+      return ("{{SESSION_CHAR_%d}}"):format(char:byte())
+    end)
+  )
+end
+
+---@param path string  From a script that `M.prepare_for_load` made
+---@return string
+---@see sessions.core
+function M.decode(path)
+  return (
+    path:gsub("{{SESSION_CHAR_(%d%d?%d?)}}", function(byte)
+      local code = tonumber(byte)
+      return (code > 0 and code < 128) and string.char(code) or nil
+    end)
+  )
+end
+
 ---@param cwd string
 ---@return Lib.Fs.Portable.Root[]
 local function roots(cwd)
@@ -36,11 +60,11 @@ end
 
 ---@internal
 ---`path` for a script that is about to be sourced: a `$` in it is a part of a name. `fnameescape()` leaves it alone on
----Windows, where the script then reads like one with a variable.
+---Windows, where the script then reads like one with a variable. Control characters: see `encode`.
 ---@param path string
 ---@return string
 local function literal_spelling(path)
-  return (command_spelling(path):gsub("\\?.", { ["$"] = "\\$" }))
+  return encode((command_spelling(path):gsub("\\?.", { ["$"] = "\\$" })))
 end
 
 ---@internal
@@ -138,6 +162,7 @@ local function with_command_spellings(remap)
   local out = {}
   for old_root, new_root in pairs(remap) do
     local key, value = spell(old_root), expand(spell(new_root))
+    value = type(value) == "string" and encode(value) or value
     out[key] = value
     if type(key) == "string" and key:find("$", 1, true) then
       out[key:gsub("\\?.", { ["$"] = "\\$" })] = value

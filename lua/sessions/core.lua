@@ -543,6 +543,39 @@ local function mark_dollars(content)
 end
 
 ---@internal
+---A path with a line break in its name: `:mksession` writes it as it is, and what follows the break is a command of
+---its own (as is, the other way round, the line after a name that ends in a CTRL-V a part of that name).
+---@param content string
+---@return string|nil line  the first such line
+local function torn_line(content)
+  for line in content:gmatch("[^\n]+") do
+    local head, path = split_path(line)
+    if head then
+      -- `cd D:\work\`, written by hand, is whole
+      local by_hand = path:find("^%a:[/\\]") and path:sub(-1) == "\\"
+      if not by_hand and (#path:match("\\*$") % 2 == 1 or #path:match("\22*$") % 2 == 1) then
+        return line
+      end
+    elseif
+      line:find('if bufexists(fnamemodify("', 1, true) == 1 and not line:find(" | endif%s*$")
+    then
+      return line
+    end
+  end
+end
+
+---@internal
+---@param path string  A stored session
+---@return string|nil err  why it must not be sourced
+local function refusal(path)
+  local line = torn_line(require("lib.nvim.fs.read")(path) or "")
+  return line
+    and ("not loaded, a name with a line break tore the session apart, and the rest of the name would run as a command: %s"):format(
+      vim.inspect(line)
+    )
+end
+
+---@internal
 ---The path itself, of one that stands in a command.
 ---@param path string
 ---@return string
@@ -601,12 +634,12 @@ local function for_load(content, unsaved, path)
   end
 
   ---@param command string
-  ---@param arg string
+  ---@param arg string  An expression
   ---@return string
   local function untouched(command, arg)
     return ("call nvim_cmd({'cmd': '%s', 'args': [%s], 'magic': {'file': v:false, 'bar': v:false}}, {})"):format(
       command,
-      fn.string(arg)
+      arg
     )
   end
 
@@ -623,18 +656,19 @@ local function for_load(content, unsaved, path)
     if line:find('exe "cd " . escape(expand("<sfile>:p:h")', 1, true) == 1 then -- `sesdir`
       folder = fn.fnamemodify(path, ":p:h")
       base = folder
-      return folder:find("$", 1, true) and CHDIR["cd "]:format(by_value(folder)) or nil
+      return folder:find("[$%c]") and CHDIR["cd "]:format(by_value(folder)) or nil
     end
     if line:find('^%s*exe "source " %. fnameescape%(s:sx%)') then
       local extra = fn.fnamemodify(path, ":p:r") .. "x.vim"
       local named = extra:find("$", 1, true) and uv.fs_stat(extra)
-      return named and untouched("source", by_value(extra)) or nil
+      return named and untouched("source", fn.string(by_value(extra))) or nil
     end
     local head, name, tail = split_path(line)
     if not head then
       return nil
     end
-    local plain, bare = unescape(name), has_bare_dollar(name)
+    local decoded = require("sessions.portable").decode(name)
+    local coded, plain, bare = decoded ~= name, unescape(decoded), has_bare_dollar(name)
     local literal = not bare or marked or exists_as_written(plain, base)
     if head == "cd " then
       folder, base = plain, plain
@@ -647,16 +681,17 @@ local function for_load(content, unsaved, path)
         end
       end
     end
-    if not literal or not plain:find("$", 1, true) then
+    if not literal or not (coded or plain:find("$", 1, true)) then
       return nil
     end
     if CHDIR[head] then
       return CHDIR[head]:format(by_value(plain))
-    elseif windows and head:find("argadd ", 1, true) then
-      return head .. by_value(plain) -- the one that expands by itself, once
-    elseif windows then
+    elseif (coded or windows) and head:find("argadd ", 1, true) then
+      -- The one that expands by itself: once on Windows; else what is behind a backslash then stays.
+      return head .. by_value(windows and plain or fn.fnameescape(plain))
+    elseif coded or windows then
       local before, command = head:match("^(.-)(%l+) [%+%d ]*$")
-      return before .. untouched(command, plain) .. tail
+      return before .. untouched(command, by_value(plain)) .. tail
     elseif bare then
       return head .. name:gsub("\\?.", { ["$"] = "\\$" }) .. tail
     end
@@ -686,8 +721,12 @@ local function source_session(source, path, unsaved)
     return ok, err, folder
   end
   -- `v:this_session`, the `cd` of `sesdir` and the `x.vim` beside the session: all of the stored file, not of the copy.
+  -- As a value as well: its folder may have a line break in the name.
+  local names = 0
   content = content:gsub('expand%("<sfile>([:%a]*)"%)', function(mods)
-    return fn.string(fn.fnamemodify(path, mods))
+    names = names + 1
+    env["SESSIONS_NVIM_FILE_" .. names] = fn.fnamemodify(path, mods)
+    return "$SESSIONS_NVIM_FILE_" .. names
   end)
   local copy = fn.tempname() .. ".vim"
   if not require("lib.nvim.fs.write.atomic")(copy, content) then
@@ -860,6 +899,14 @@ local function write_session(path, cwd)
   if ok then
     local content
     content, err = require("lib.nvim.fs.read")(tmp)
+    local torn = content and torn_line(content)
+    if torn then
+      content, err =
+        nil,
+        ("a folder or file has a line break (or a CTRL-V at the end) in its name, which `:mksession` cannot write: %s"):format(
+          vim.inspect(torn)
+        )
+    end
     ok = content ~= nil
     if content then
       ok, err = require("lib.nvim.fs.write.atomic")(path, mark_dollars(buffers_by_number(content)))
@@ -1288,6 +1335,10 @@ function M.load(name)
   if fn.filereadable(si.path) == 0 then
     return false, "no such session: " .. si.path
   end
+  local refused = refusal(si.path)
+  if refused then
+    return false, refused
+  end
 
   apply_sessionoptions()
 
@@ -1409,6 +1460,10 @@ function M.load_tab(name)
 
   if fn.filereadable(path) == 0 then
     return false, "no such tab session: " .. path
+  end
+  local refused = refusal(path)
+  if refused then
+    return false, refused
   end
 
   apply_sessionoptions()
