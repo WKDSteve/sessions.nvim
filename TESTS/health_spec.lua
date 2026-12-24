@@ -74,6 +74,10 @@ return function(H)
   H.ok(reported("info", "session root does not exist yet"), "a root not yet created is noted")
   H.ok(reported("ok", "sessionoptions: "), "sessionoptions is echoed")
 
+  -- Which of the two is found depends on the machine; each has its line.
+  H.ok(report():find("filetree.nvim", 1, true) ~= nil, "filetree.nvim has a line")
+  H.ok(report():find("casedesk.nvim", 1, true) ~= nil, "casedesk.nvim has a line")
+
   -- ---------------------------------------------- optional plugins, absent
 
   -- None of these is installed in the test runtime, so this is the branch a
