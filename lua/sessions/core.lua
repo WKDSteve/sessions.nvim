@@ -1236,14 +1236,7 @@ function M.list()
   if not is_dir(cfg.root) then
     return {}
   end
-  -- globpath reads its first argument as a pattern, not a path: an 8.3 short
-  -- component in cfg.root (e.g. Windows' %TEMP% for a long profile name)
-  -- contains a literal "~", which glob then tries to resolve as a
-  -- home-directory reference and silently returns an empty list for.
-  -- `true`: whatever 'wildignore' says, these are files of this plugin.
-  local files = fn.globpath(require("lib.nvim.fs.globbable")(cfg.root), "*.vim", true, true)
-  table.sort(files)
-  return files
+  return require("sessions.util.listing").files(cfg.root, ".vim")
 end
 
 ---@return string[]  Absolute paths to .vim tab-session files under root/.tabs/
@@ -1253,10 +1246,7 @@ function M.list_tabs()
   if not is_dir(dir) then
     return {}
   end
-  -- `true`: not filtered by 'wildignore', as in `M.list`.
-  local files = fn.globpath(require("lib.nvim.fs.globbable")(dir), "*.vim", true, true)
-  table.sort(files)
-  return files
+  return require("sessions.util.listing").files(dir, ".vim")
 end
 
 ---@param name string
