@@ -451,6 +451,45 @@ local function wipe_blacklisted(leaving)
 end
 
 ---@internal
+---Go to a window of the layout when the cursor is in a floating one: the `:only` of a session would have to close
+---every window but the float, which Neovim refuses (E5601).
+local function leave_float()
+  if api.nvim_win_get_config(0).relative == "" then
+    return
+  end
+  for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
+    if api.nvim_win_get_config(win).relative == "" then
+      api.nvim_set_current_win(win)
+      return
+    end
+  end
+end
+
+---@internal
+---`:mksession` often writes `balt <file>` into the window that shows this very file. That line has nothing to do,
+---but with unsaved changes in the file it is refused (E37) and ends the load. A copy in which it may fail, for a
+---load with unsaved buffers; `v:this_session` is the stored file in it.
+---@param source string  The script about to be sourced
+---@param path string    The stored session file
+---@return string source  The copy, or `source` when none could be written
+---@return boolean copied
+local function tolerant_copy(source, path)
+  local content = require("lib.nvim.fs.read")(source)
+  if not content then
+    return source, false
+  end
+  content = ("\n" .. content):gsub("\nbalt ", "\nsilent! balt "):sub(2)
+  content = content:gsub('let v:this_session=expand%("<sfile>:p"%)', function()
+    return "let v:this_session=" .. fn.string(fn.fnamemodify(path, ":p"))
+  end, 1)
+  local copy = fn.tempname() .. ".vim"
+  if not require("lib.nvim.fs.write.atomic")(copy, content) then
+    return source, false
+  end
+  return copy, true
+end
+
+---@internal
 ---Whether the name of `bufnr` is an address (`scp://host/file`, a buffer a plugin fills), which no file on this disk
 ---stands for. One that is loaded and blank does not count: that is what a session brings back of a buffer nobody
 ---fills any more.
@@ -966,18 +1005,34 @@ function M.load(name)
   -- The directory the placeholder is re-anchored to (the session's own `cd` then keeps it).
   local load_cwd = fn.getcwd()
   _loading = true
+  -- Unsaved buffers are hidden, never given up: without 'hidden' the first `:edit` of the session refuses with E37.
+  local hidden_option = vim.o.hidden
+  vim.o.hidden = true
   local ok, err = pcall(function()
+    leave_float()
     pcall(function()
       vim.cmd("silent! only!")
     end)
     pcall(function()
       vim.cmd("silent! tabonly!")
     end)
+    -- `:badd` and `:edit` refuse the file one is in while it has unsaved changes, and that ended the load of any
+    -- session it is part of. From an empty buffer (the session wipes it) they find it as it is, changes included.
+    if bo.modified then
+      vim.cmd("enew")
+    end
 
     local source_path, is_temp = si.path, false
     if cfg.relative_paths or next(cfg.root_remap) then
       source_path, is_temp =
         require("sessions.portable").prepare_for_load(si.path, load_cwd, cfg.root_remap)
+    end
+    if #hidden > 0 then
+      local copy, copied = tolerant_copy(source_path, si.path)
+      if copied and is_temp then
+        os.remove(source_path)
+      end
+      source_path, is_temp = copy, is_temp or copied
     end
 
     local sourced, source_err = source_file(source_path)
@@ -988,6 +1043,7 @@ function M.load(name)
       error(source_err, 0)
     end
   end)
+  vim.o.hidden = hidden_option
   _loading = false
   if not ok then
     _half_loaded = si.name
