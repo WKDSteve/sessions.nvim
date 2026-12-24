@@ -330,6 +330,21 @@ return function(H)
     "one with no ref at all, loose or packed: false"
   )
 
+  -- What this offers for deletion must be gone for certain. A branch without a commit has no ref...
+  local unborn = dir .. "/unborn-repo"
+  vim.fn.mkdir(unborn .. "/.git/refs/heads", "p")
+  vim.fn.writefile({ "ref: refs/heads/main" }, unborn .. "/.git/HEAD")
+  H.eq(git.branch_exists(unborn, "main"), true, "the branch of a repo without a commit: true")
+  H.eq(git.branch_exists(unborn, "other"), false, "another one in it: false")
+
+  -- ...and the reftable format has none in a file of its own.
+  local reftable = dir .. "/reftable-repo"
+  vim.fn.mkdir(reftable .. "/.git/reftable", "p")
+  vim.fn.mkdir(reftable .. "/.git/refs", "p")
+  vim.fn.writefile({ "ref: refs/heads/.invalid" }, reftable .. "/.git/HEAD")
+  vim.fn.writefile({ "this repository uses the reftable format" }, reftable .. "/.git/refs/heads")
+  H.eq(git.branch_exists(reftable, "main"), true, "a reftable repo cannot be read here: true")
+
   -- git periodically folds loose refs into packed-refs (e.g. after
   -- `git gc`) -- a branch can be real and only live there.
   vim.fn.writefile({
