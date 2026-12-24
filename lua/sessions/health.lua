@@ -136,6 +136,23 @@ function M.check()
     vim.health.info('fzf-lua not installed — marks.menu.ui = "fzf" is unavailable')
   end
 
+  -- Asked without loading them: saving a session never loads either.
+  local req_ok, req = pcall(require, "lib.nvim.require")
+  if req_ok and req.installed then
+    if req.installed("filetree", { repo = "filetree.nvim" }) then
+      vim.health.ok("filetree.nvim found — a session keeps the state of its own file tree")
+    else
+      vim.health.info(
+        "filetree.nvim not installed (optional) — sessions do not restore a file tree"
+      )
+    end
+    if req.installed("casedesk", { repo = "casedesk.nvim" }) then
+      vim.health.ok("casedesk.nvim found — a session keeps its open log views")
+    else
+      vim.health.info("casedesk.nvim not installed (optional) — no log views to restore")
+    end
+  end
+
   -- configuration
   vim.health.start("sessions.nvim — configuration")
 
