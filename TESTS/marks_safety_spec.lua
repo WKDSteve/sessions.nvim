@@ -108,5 +108,26 @@ return function(H)
   leave()
   H.eq(listed(), "b.txt", "and can be deleted there")
 
+  -- a jump to the file one is typing in --------------------------------------------
+  marks.set_paths({ a, b })
+  marks.update_context(a, 2, 0)
+  vim.cmd.edit(vim.fn.fnameescape(a))
+  vim.api.nvim_buf_set_lines(0, 0, 1, false, { "typed" })
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local jumped, ok, err = pcall(marks.select, 1)
+  H.ok(jumped and ok, "the jump does not fail: " .. tostring(jumped and err or ok))
+  H.eq(vim.api.nvim_get_current_line(), "2", "the cursor goes to the mark")
+  H.eq(vim.api.nvim_buf_get_lines(0, 0, 1, false)[1], "typed", "the text stays")
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  open()
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+  H.eq(vim.api.nvim_get_current_line(), "2", "the same from the menu")
+  H.ok(marks.select(2), "another file is opened as before")
+  H.eq(vim.fn.expand("%:t"), "b.txt")
+  H.ok(marks.select(1))
+  vim.bo.modified = false
+
+  vim.cmd("silent! %bwipeout!")
   cleanup()
 end
