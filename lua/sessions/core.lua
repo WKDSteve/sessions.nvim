@@ -42,6 +42,11 @@ local _dirty = false
 ---@type boolean
 local _loading = false
 
+---The session whose load failed half-way, until a load succeeds or the user saves: the windows are neither
+---that session nor the one before it, and no exit may write them over either.
+---@type string|nil
+local _half_loaded = nil
+
 ---@return string|nil
 function M.current()
   return _current
@@ -738,6 +743,17 @@ local function save_session(name, opts, on_tree, on_views)
     return false, "no file buffer open"
   end
 
+  -- The exit snapshot still goes to its own slot, unless that is the session that failed to load.
+  if
+    _half_loaded
+    and opts
+    and (opts.autosave or (snapshot and si.name == _half_loaded))
+    and fn.filereadable(si.path) == 1
+  then
+    return false,
+      ("the load of '%s' failed half-way, nothing is saved over a session"):format(_half_loaded)
+  end
+
   local save_cwd = fn.getcwd()
   local ok, err = write_session(si.path, save_cwd)
   if not ok then
@@ -747,6 +763,9 @@ local function save_session(name, opts, on_tree, on_views)
   if not snapshot then
     _current = si.name
     _dirty = false
+    if not (opts and opts.autosave) then
+      _half_loaded = nil
+    end
     -- A save is as much "the session to resume next" as an explicit load --
     -- withholding this left the very first save in a project (before it was
     -- ever explicitly loaded once) unable to be found again by a bare
@@ -948,8 +967,10 @@ function M.load(name)
   end)
   _loading = false
   if not ok then
+    _half_loaded = si.name
     return false, err
   end
+  _half_loaded = nil
 
   -- Buffers whose file vanished (deleted/moved) since this session was
   -- saved source back as blank "[New]" buffers under their old name; drop
