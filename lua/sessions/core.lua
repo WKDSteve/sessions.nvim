@@ -471,28 +471,70 @@ local function leave_float()
 end
 
 ---@internal
----`:mksession` often writes `balt <file>` into the window that shows this very file. That line has nothing to do,
----but with unsaved changes in the file it is refused (E37) and ends the load. A copy in which it may fail, for a
----load with unsaved buffers; what the script derives from its own name (`<sfile>`) is that of the stored file in it.
----@param source string  The script about to be sourced
----@param path string    The stored session file
----@return string source  The copy, or `source` when none could be written
----@return boolean copied
-local function tolerant_copy(source, path)
-  local content = require("lib.nvim.fs.read")(source)
-  if not content then
-    return source, false
+---What must not stand in a script as `:mksession` wrote it. Both are changed in a copy; the stored file stays as it is.
+---
+--- * `balt <file>` in the window that shows this very file has nothing to do, but with unsaved changes in the file it
+---   is refused (E37) and ends the load: with unsaved buffers it may fail.
+--- * `:cd` puts in the variable of a folder called `$NAME`, escaped or not, and the session went on in the folder of
+---   another project. What a variable stands for is not expanded again: the folder is handed over as the value of one.
+---@param content string
+---@param unsaved boolean  Whether there are unsaved buffers
+---@return string content
+---@return table<string, string> env  The variables the script needs
+local function for_load(content, unsaved)
+  local env, count = {}, 0
+  if unsaved then
+    content = ("\n" .. content):gsub("\nbalt ", "\nsilent! balt "):sub(2)
   end
-  content = ("\n" .. content):gsub("\nbalt ", "\nsilent! balt "):sub(2)
+  content = ("\n" .. content)
+    :gsub("(\n[lt]?cd )([^\n]*%$[^\n]*)", function(command, dir)
+      -- without a backslash it is a variable: a prefix from `root_remap`, a file edited by hand
+      if dir:gsub("\\%$", ""):find("$", 1, true) then
+        return nil
+      end
+      count = count + 1
+      local name = "SESSIONS_NVIM_DIR_" .. count
+      env[name] = vim.fs.normalize((dir:gsub("\\([^%w])", "%1")), { expand_env = false })
+      return command .. "\\$" .. name
+    end)
+    :sub(2)
+  return content, env
+end
+
+---@internal
+---Source the session script `source`; `path` is the stored session it is (a copy of): what the script derives from its
+---own name (`<sfile>`) is that of the stored file.
+---@param source string
+---@param path string
+---@param unsaved boolean  Whether there are unsaved buffers
+---@return boolean ok
+---@return string|nil err
+local function source_session(source, path, unsaved)
+  local stored = require("lib.nvim.fs.read")(source)
+  if not stored then
+    return source_file(source)
+  end
+  local content, env = for_load(stored, unsaved)
+  if content == stored then
+    return source_file(source)
+  end
   -- `v:this_session`, the `cd` of `sesdir` and the `x.vim` beside the session: all of the stored file, not of the copy.
   content = content:gsub('expand%("<sfile>([:%a]+)"%)', function(mods)
     return fn.string(fn.fnamemodify(path, mods))
   end)
   local copy = fn.tempname() .. ".vim"
   if not require("lib.nvim.fs.write.atomic")(copy, content) then
-    return source, false
+    return source_file(source)
   end
-  return copy, true
+  for name, value in pairs(env) do
+    vim.env[name] = value
+  end
+  local ok, err = source_file(copy)
+  for name in pairs(env) do
+    vim.env[name] = nil
+  end
+  os.remove(copy)
+  return ok, err
 end
 
 ---@internal
@@ -1082,15 +1124,8 @@ function M.load(name)
       source_path, is_temp =
         require("sessions.portable").prepare_for_load(si.path, load_cwd, cfg.root_remap)
     end
-    if #hidden > 0 then
-      local copy, copied = tolerant_copy(source_path, si.path)
-      if copied and is_temp then
-        os.remove(source_path)
-      end
-      source_path, is_temp = copy, is_temp or copied
-    end
 
-    local sourced, source_err = source_file(source_path)
+    local sourced, source_err = source_session(source_path, si.path, #hidden > 0)
     if is_temp then
       os.remove(source_path)
     end
@@ -1180,7 +1215,7 @@ function M.load_tab(name)
         require("sessions.portable").prepare_for_load(path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = source_file(source_path)
+    local sourced, source_err = source_session(source_path, path, false)
     if is_temp then
       os.remove(source_path)
     end
