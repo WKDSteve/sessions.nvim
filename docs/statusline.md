@@ -81,8 +81,8 @@ seconds later.
 `chip` adds a third option, **on by default**: a small editor-corner
 indicator (built on [ui.kit](https://github.com/WKDSteve/ui.nvim)'s
 `ui.kit.chip`) showing the exact same text as `component()`. It appears at
-startup and on every save/load/autoload, flashing its colour once on top of
-its steady text, then auto-hides itself again after `cfg.chip.timeout_ms` (3
+startup and on every save/load/autoload, then auto-hides itself again after
+`cfg.chip.timeout_ms` (3
 seconds by default) — a brief status flash, like a toast, rather than a
 standing indicator. Set `timeout_ms = false` to go back to always-on instead.
 
@@ -97,8 +97,8 @@ outright.
 
 Only one session-status indicator is ever shown at a time: while the chip is
 actually active (`cfg.chip.enable = true` and `ui.kit` installed), the
-save/load/autoload notify is skipped entirely — the chip's own text plus its
-pulse already say the same thing. Without the chip, the notify is exactly
+save/load/autoload notify is skipped entirely — the chip's own text already
+says the same thing. Without the chip, the notify is exactly
 what it always was.
 
 ```lua
@@ -112,7 +112,7 @@ require("sessions").setup({
     track_mode = false,                   -- the default; refresh on every mode change -- only useful paired with a `color` function that tracks it
     text = "modern",                      -- the default -- see "Chip text" below
     timeout_ms = 3000,                    -- the default (ms); false (or <= 0) keeps it on screen permanently
-    pulse = true,                         -- flash on save/load/autoload
+    pulse = false,                        -- the default; true flashes the colour on save/load/autoload
   },
 })
 ```
