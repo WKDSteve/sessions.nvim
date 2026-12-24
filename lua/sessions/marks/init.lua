@@ -239,11 +239,45 @@ local function read_items()
 end
 
 ---@internal
+---A store that does not decode reads as an empty list, and the next write would put that in its place: one comma
+---too many in a file edited by hand, and the whole list was gone with the next mark. Such a file is moved aside
+---first; one that cannot be read or moved is not written over.
+---@param path string
+---@param is_ours fun(data: table): boolean
+---@return boolean ok
+---@return string|nil err
+local function keep_unreadable(path, is_ours)
+  if not uv.fs_stat(path) then
+    return true
+  end
+  local text, read_err = require("lib.nvim.fs.read")(path)
+  if not text then
+    return false, read_err
+  end
+  local data = json.read(path)
+  if vim.trim(text) == "" or (type(data) == "table" and is_ours(data)) then
+    return true
+  end
+  local aside = path .. ".broken-" .. os.date("%Y%m%d-%H%M%S")
+  local ok, err = uv.fs_rename(path, aside)
+  if not ok then
+    return false, err
+  end
+  notify().warn(("%s could not be read, kept as %s"):format(path, vim.fs.basename(aside)))
+  return true
+end
+
+---@internal
 ---@param items Sessions.Mark[]
 ---@return boolean ok
 local function write_items(items)
   vim.fn.mkdir(store_dir(), "p")
-  local ok, err = json.write(M.store_path(), { version = 1, scope = M.scope_key(), items = items })
+  local ok, err = keep_unreadable(M.store_path(), function(data)
+    return type(data.items) == "table"
+  end)
+  if ok then
+    ok, err = json.write(M.store_path(), { version = 1, scope = M.scope_key(), items = items })
+  end
   if not ok then
     notify().error("cannot write " .. M.store_path() .. ": " .. tostring(err))
   end
@@ -320,7 +354,12 @@ end
 ---@return boolean
 local function write_pins(pins)
   vim.fn.mkdir(store_dir(), "p")
-  local ok, err = json.write(M.pins_path(), pins)
+  local ok, err = keep_unreadable(M.pins_path(), function()
+    return true
+  end)
+  if ok then
+    ok, err = json.write(M.pins_path(), pins)
+  end
   if not ok then
     notify().error("cannot write " .. M.pins_path() .. ": " .. tostring(err))
   else
