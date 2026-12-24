@@ -35,4 +35,17 @@ function M.set_last_loaded(cfg, name)
   return require("lib.nvim.fs.json").write(state_path(cfg), { last_loaded = name })
 end
 
+---Remember nothing if `name` is what is remembered: the session is deleted, and another one that gets its name later
+---is not the one to resume.
+---@param cfg Sessions.Config
+---@param name string
+---@return boolean ok
+---@return string|nil err
+function M.forget(cfg, name)
+  if M.read(cfg).last_loaded ~= name then
+    return true, nil
+  end
+  return require("lib.nvim.fs.json").write(state_path(cfg), vim.empty_dict())
+end
+
 return M
