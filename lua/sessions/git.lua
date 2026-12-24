@@ -3,6 +3,8 @@
 ---@description
 --- Prefers lib.nvim when available; falls back to direct vim.fn calls.
 
+local upward = require("sessions.util.upward")
+
 ---@class SessionsGit
 local M = {}
 
@@ -19,12 +21,11 @@ local M = {}
 ---@param start_path string
 ---@return string|nil  # the real git directory, or nil if none was found/resolvable
 local function find_gitdir(start_path)
-  local found = vim.fs.find(".git", { path = start_path, upward = true, limit = 1 })
-  if not (found and found[1]) then
+  local dotgit = upward.find({ ".git" }, start_path)
+  if not dotgit then
     return nil
   end
 
-  local dotgit = found[1]
   local uv = vim.uv or vim.loop
   local stat = uv.fs_stat(dotgit)
   if not stat then
@@ -136,7 +137,8 @@ end
 ---@return string|nil
 function M.project_root(markers)
   local ok, find_upward = pcall(require, "lib.nvim.fs.find_upward_dir")
-  if ok then
+  -- (not below a folder called `$NAME`: lib.nvim would look into the project the variable names)
+  if ok and not upward.is_literal(vim.fn.getcwd()) then
     local root = find_upward(markers, vim.fn.getcwd())
     -- Guard against lib.nvim returning a message: a folder found from the working directory is an absolute path.
     -- Looking for the word "error" refused every project below `error-reports/`, and their sessions shared one name.
@@ -145,10 +147,9 @@ function M.project_root(markers)
     end
     return nil
   end
-  -- Fallback: vim.fs.find (Neovim built-in)
-  local found = vim.fs.find(markers, { path = vim.fn.getcwd(), upward = true })
-  if found and found[1] then
-    local dir = vim.fs.dirname(found[1])
+  local found = upward.find(markers, vim.fn.getcwd())
+  if found then
+    local dir = vim.fs.dirname(found)
     if dir and dir ~= "" then
       return dir
     end
