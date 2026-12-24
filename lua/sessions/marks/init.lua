@@ -36,6 +36,7 @@ local uv = vim.uv or vim.loop
 local normkey = require("lib.nvim.fs.normkey")
 local json = require("lib.nvim.fs.json")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
+local upward = require("sessions.util.upward")
 
 ---@internal
 ---Graceful fallback if lib.nvim's notify is absent -- see `sessions.util.notify`
@@ -160,7 +161,15 @@ function M.scope_key()
   if mcfg().scope ~= "project" then
     return "global"
   end
-  local root = require("lib.nvim.fs.project_key")()
+  local cwd = uv.cwd() or vim.fn.getcwd()
+  local root
+  if upward.is_literal(cwd) then
+    -- lib.nvim's `project_key` would answer with the project the variable in the name stands for
+    local dotgit = upward.find({ ".git" }, cwd)
+    root = normkey(dotgit and vim.fs.dirname(dotgit) or cwd)
+  else
+    root = require("lib.nvim.fs.project_key")()
+  end
   local name = vim.fn.fnamemodify(root, ":t")
   if name == "" then
     name = "root"
