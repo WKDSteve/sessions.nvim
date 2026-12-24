@@ -91,7 +91,7 @@ end
 ---@param out { win: integer, size: table }[]
 local function build(node, winid, out)
   if node[1] == "leaf" then
-    out[#out + 1] = { win = winid, size = node[2] }
+    out[#out + 1] = { win = winid, size = type(node[2]) == "table" and node[2] or {} }
     return
   end
   local kind, children = node[1], node[2]

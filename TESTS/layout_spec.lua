@@ -138,6 +138,13 @@ return function(H)
   H.falsy(ok3, "a malformed node nested inside an otherwise valid tree is refused")
   H.contains(nested_err, "corrupt or missing layout file", "with the same reason, however deep")
 
+  -- A window without its size is still a window: only the sizing is left out.
+  vim.fn.writefile({ '["row",[["leaf"],["leaf",7]]]' }, path)
+  local sized, size_ok = pcall(layout.restore, "three")
+  H.ok(sized, "a leaf without a size does not raise: " .. tostring(size_ok))
+  H.ok(size_ok, "and the layout is restored")
+  H.eq(#vim.api.nvim_tabpage_list_wins(0), 2, "with both windows")
+
   -- list ----------------------------------------------------------------------
   vim.cmd("silent! only!")
   H.ok(layout.save("beta"))
