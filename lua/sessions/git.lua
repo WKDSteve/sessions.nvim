@@ -195,8 +195,16 @@ function M.branch_exists(cwd, branch)
     return false -- no repo (anywhere upward from cwd) anymore
   end
 
-  -- The common case: a loose ref file for a recently-active branch.
   local uv = vim.uv or vim.loop
+  -- A linked worktree has its own HEAD, but its branches live in the main repository, which
+  -- `commondir` names (relative to the worktree's git directory).
+  local ok_common, common = pcall(vim.fn.readfile, dotgit .. "/commondir", "", 1)
+  if ok_common and common and common[1] and common[1] ~= "" then
+    local dir = common[1]
+    local absolute = dir:match("^[/\\]") or dir:match("^%a:")
+    dotgit = absolute and dir or (dotgit .. "/" .. dir)
+  end
+  -- The common case: a loose ref file for a recently-active branch.
   if uv.fs_stat(dotgit .. "/refs/heads/" .. branch) then
     return true
   end
