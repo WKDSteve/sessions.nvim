@@ -1281,6 +1281,59 @@ return function(H)
     end
   end
 
+  -- A `$NAME` of a set variable in the name or the root is part of the path as well, for the stored file and for the
+  -- translated copy of a portable session; the script and its listeners see what they see for any other name.
+  do
+    local seen = {}
+    local group = vim.api.nvim_create_augroup("SessionsEnvSpec", { clear = true })
+    vim.api.nvim_create_autocmd("SourcePost", {
+      group = group,
+      callback = function(args)
+        seen.sourced = args.file
+      end,
+    })
+    vim.api.nvim_create_autocmd("SessionLoadPost", {
+      group = group,
+      callback = function()
+        seen.this = vim.v.this_session
+      end,
+    })
+    vim.env.SESSIONS_ENV_SPEC = "other"
+    for _, case in ipairs({
+      { root = dir, name = "$SESSIONS_ENV_SPEC notes" },
+      { root = dir .. "/$SESSIONS_ENV_SPEC", name = "plain" },
+      { root = dir, name = "$SESSIONS_ENV_SPEC portable", relative = true },
+      { root = dir, name = "without", relative = true },
+    }) do
+      config.setup({ root = case.root, relative_paths = case.relative or false })
+      local label = case.root:sub(#dir + 1) .. "/" .. case.name
+      vim.cmd.edit(vim.fn.fnameescape(dir .. "/literal.txt"))
+      local done, res = core.save(case.name)
+      H.ok(done, ("save %s: %s"):format(label, tostring(res)))
+      vim.cmd("enew")
+      seen.this, seen.sourced = nil, nil
+      done, res = core.load(case.name)
+      H.ok(done, ("load %s: %s"):format(label, tostring(res)))
+      H.eq(vim.fn.expand("%:t"), "literal.txt", label .. ": the session is back")
+      H.ok(seen.this ~= nil, label .. ": SessionLoadPost ran")
+      H.eq(seen.this, vim.v.this_session, label .. ": v:this_session is set by then, and stays")
+      H.eq(seen.sourced, seen.this, label .. ": the script ran under that name")
+      if not case.relative then
+        H.eq(vim.fn.filereadable(seen.this), 1, label .. ": v:this_session is a file")
+        H.eq(vim.fs.basename(seen.this), case.name .. ".vim", label .. ": ...the stored one")
+      end
+      done, res = core.save_tab(case.name)
+      H.ok(done, ("save_tab %s: %s"):format(label, tostring(res)))
+      done, res = core.load_tab(case.name)
+      H.ok(done, ("load_tab %s: %s"):format(label, tostring(res)))
+      vim.cmd("silent! tabonly")
+      core.delete(case.name)
+    end
+    H.eq(vim.env.SESSIONS_NVIM_SOURCE, nil, "the helper variable is gone afterwards")
+    vim.env.SESSIONS_ENV_SPEC = nil
+    vim.api.nvim_del_augroup_by_id(group)
+  end
+
   -- Leave no session active: statusline_spec's premise (and any later spec's)
   -- is that a headless run has none.
   setup()
