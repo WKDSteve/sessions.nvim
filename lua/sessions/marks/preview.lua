@@ -154,9 +154,11 @@ function M.open_path(path, row, col)
   end
   local buf, win = ensure_window()
   vim.bo[buf].modifiable = true
+  -- The next mark in the same window: writing to the read-only buffer warns (W10).
+  vim.bo[buf].readonly = false
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   local ft = vim.filetype.match({ filename = path }) or ""
-  if ft ~= "" then
+  if vim.bo[buf].filetype ~= ft then
     vim.bo[buf].filetype = ft
   end
   vim.bo[buf].modifiable = false
