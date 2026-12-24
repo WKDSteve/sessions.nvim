@@ -231,8 +231,15 @@ local function pick_telescope()
           end,
         }),
         attach_mappings = function(prompt_bufnr, map)
+          -- What is selected in THIS picker, nil until its list is there. action_state.get_selected_entry() is one global
+          -- for all pickers and still names the entry of the last one until then.
+          local function selected_entry()
+            local picker = action_state.get_current_picker(prompt_bufnr)
+            return picker and picker:get_selection()
+          end
+
           actions.select_default:replace(function()
-            local entry = action_state.get_selected_entry()
+            local entry = selected_entry()
             actions.close(prompt_bufnr)
             if entry then
               load(entry.value.name)
@@ -245,7 +252,7 @@ local function pick_telescope()
             local picker = action_state.get_current_picker(prompt_bufnr)
             local sel = picker:get_multi_selection()
             if #sel == 0 then
-              local cur = action_state.get_selected_entry()
+              local cur = selected_entry()
               if cur then
                 sel = { cur }
               end

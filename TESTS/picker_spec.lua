@@ -181,11 +181,20 @@ return function(H)
     local closed = {}
     local selected_entry
     local multi = {}
-    local cursor_name = "gamma"
+    local cursor_name = "gamma" ---@type string|nil
 
     local picker_obj = {}
     picker_obj.get_multi_selection = function()
       return multi
+    end
+    -- What is selected in this picker; nil as long as its list is not there.
+    picker_obj.get_selection = function()
+      return cursor_name
+        and built[#built].finder.entry_maker({
+          name = cursor_name,
+          path = config.get().root .. "/" .. cursor_name .. ".vim",
+          current = false,
+        })
     end
 
     local restores = {}
@@ -221,12 +230,9 @@ return function(H)
       end,
     })
     stub("telescope.actions.state", {
+      -- one global for all pickers: the entry of the last one
       get_selected_entry = function()
-        return built[#built].finder.entry_maker({
-          name = cursor_name,
-          path = config.get().root .. "/" .. cursor_name .. ".vim",
-          current = false,
-        })
+        return { value = { name = "beta" }, path = "/marks/other.txt" }
       end,
       get_current_picker = function()
         return picker_obj
@@ -271,6 +277,17 @@ return function(H)
     H.eq(closed[#closed], 42, "selecting closes the prompt")
     H.eq(core.current(), "gamma", "and loads the selected session")
 
+    -- A key before the list is there: nothing is selected yet, and the entry
+    -- of the last picker (beta) is not what the key means.
+    cursor_name = nil
+    confirm_questions = {}
+    mapped["i<C-d>"]()
+    H.eq(#confirm_questions, 0, "an early <C-d> does not ask about the last picker's session")
+    H.eq(#core.list(), 2, "and deletes nothing")
+    H.eq(#built, 1, "the picker stays")
+    selected_entry()
+    H.eq(core.current(), "gamma", "an early <CR> does not load the last picker's session")
+
     -- Delete, with an explicit multi-selection. A decline asks but deletes
     -- nothing, though the picker still reopens (the prompt was already
     -- closed to show the confirmation float).
@@ -292,13 +309,55 @@ return function(H)
     H.eq(#built, 3, "and reopens the picker on the shortened list")
 
     -- With nothing multi-selected it falls back to the entry under the cursor,
-    -- which `get_selected_entry` above always answers.
+    -- which `get_selection` above answers.
     multi = {}
     cursor_name = "delta"
     H.ok(core.save("delta"))
     mapped["n<C-d>"]()
     H.eq(#built, 4, "with no multi-selection the picker reopens too")
     H.eq(#core.list(), 0, "having deleted the entry under the cursor")
+
+    -- The marks menu -----------------------------------------------------------
+    -- Its keys open a mark: the selected one, and nothing before the list is there.
+    local opened = {}
+    stub("sessions.marks", {
+      list = function()
+        return { { path = "/marks/one.txt", row = 1, col = 0 } }
+      end,
+      index = function() end,
+      label = function(path)
+        return path
+      end,
+      scope_key = function()
+        return "spec"
+      end,
+      is_pinned = function()
+        return false
+      end,
+      pinned_set = function()
+        return {}
+      end,
+      open_file = function(cmd, path)
+        opened[#opened + 1] = cmd .. " " .. path
+      end,
+    })
+    require("telescope.config").values.file_previewer = function() end
+    H.fresh("sessions.marks.menu").open("telescope")
+    local menu_maps = {}
+    built[#built].attach_mappings(43, function(_, lhs, fn)
+      menu_maps[lhs] = fn
+    end)
+    cursor_name = nil
+    menu_maps["<C-v>"]()
+    selected_entry()
+    H.eq(#opened, 0, "an early key of the marks menu does not open the last picker's entry")
+    cursor_name = "epsilon"
+    picker_obj.get_selection = function()
+      return { path = "/marks/one.txt" }
+    end
+    menu_maps["<C-v>"]()
+    H.eq(opened[1], "vsplit /marks/one.txt", "with its list there it opens the selected mark")
+    H.fresh("sessions.marks.menu")
 
     for _, undo in ipairs(restores) do
       undo()
