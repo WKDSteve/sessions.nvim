@@ -51,6 +51,27 @@ return function(H)
   H.falsy(api.nvim_buf_is_valid(note), "the autosave of an exit wipes it")
   H.excludes(H.read(dir .. "/sroot/exit.vim"), "note.txt", "and does not record it")
 
+  -- a buffer named by an address is not a file that was deleted -----------------
+  ---@param name string
+  ---@param lines string[]
+  ---@return integer
+  local function address(name, lines)
+    local b = api.nvim_create_buf(true, false)
+    api.nvim_buf_set_name(b, name)
+    api.nvim_buf_set_lines(b, 0, -1, false, lines)
+    vim.bo[b].modified = false
+    return b
+  end
+  local remote = address("audit://host/remote.txt", { "remote text" })
+  local blank = address("audit://host/blank.txt", {})
+  vim.cmd("split")
+  api.nvim_win_set_buf(0, remote)
+  local ok, _, dropped = core.save("addresses")
+  H.ok(ok)
+  H.ok(api.nvim_buf_is_valid(remote), "a remote file with text stays open")
+  H.falsy(api.nvim_buf_is_valid(blank), "one without text is dropped, as after a load")
+  H.eq(#dropped, 1, "and only that one is reported")
+
   vim.cmd("silent! %bwipeout!")
   cleanup()
 end
