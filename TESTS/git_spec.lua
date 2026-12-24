@@ -331,6 +331,21 @@ return function(H)
     "a TAG in packed-refs is not a branch, even with the same name shape"
   )
 
+  -- A linked worktree (`git worktree add`): its git directory holds HEAD and `commondir`, the branches
+  -- are in the main repository. Without that step `:Session delete-stale` offers every session of a
+  -- worktree for deletion.
+  local linked = dir .. "/branch-exists-linked"
+  local linked_git = repo_dir .. "/.git/worktrees/linked"
+  vim.fn.mkdir(linked, "p")
+  vim.fn.mkdir(linked_git, "p")
+  vim.fn.writefile({ "gitdir: " .. linked_git }, linked .. "/.git")
+  vim.fn.writefile({ "../.." }, linked_git .. "/commondir")
+  H.eq(git.branch_exists(linked, "main"), true, "linked worktree: a loose branch")
+  H.eq(git.branch_exists(linked, "feature/login"), true, "linked worktree: a packed branch")
+  H.eq(git.branch_exists(linked, "long-gone"), false, "linked worktree: a branch that is gone")
+  vim.fn.writefile({ repo_dir .. "/.git" }, linked_git .. "/commondir")
+  H.eq(git.branch_exists(linked, "main"), true, "linked worktree: an absolute commondir")
+
   -- Regression, found by a second review round: a branch whose OWN name
   -- happens to embed "refs/heads/" as a path component (legal, if
   -- unusual) must not satisfy a bare suffix match for an unrelated,
