@@ -430,4 +430,12 @@ Reports: Neovim version, optional dependency availability, active
 configuration, session root status, session count, and command registration.
 
 ==============================================================================
+
+==============================================================================
+COMMAND TAGS                                           *sessions-command-tags*
+
+                                                                *:SessionLoad*
+:SessionLoad
+    Open the session picker with preview.
+
 vim:tw=78:ts=8:ft=help:norl:
