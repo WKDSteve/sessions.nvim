@@ -192,6 +192,34 @@ return function(H)
     "and so is :SessionLoad"
   )
 
+  -- Every first word of a `:Session` route is named in that line: the list is written by hand, and a
+  -- subcommand added later was missing from it.
+  do
+    local composer = require("lib.nvim.bindings.usercmd.composer")
+    local real_verb, routes = composer.verb, {}
+    composer.verb = function(name, spec)
+      if name == "Session" then
+        routes = spec.routes
+      end
+      return real_verb(name, spec)
+    end
+    require("sessions.bindings.usercmds").enable()
+    composer.verb = real_verb
+    check()
+    local names = report():match(":Session registered %((.-)%)") or ""
+    local listed = {}
+    for word in names:gmatch("[%w-]+") do
+      listed[word] = true
+    end
+    H.ok(#routes > 0, "the routes of :Session were seen")
+    for _, route in ipairs(routes) do
+      H.ok(listed[route.path[1]], (":checkhealth names :Session %s"):format(route.path[1]))
+    end
+    for _, name in ipairs({ "Session", "LastSession", "SessionLoad" }) do
+      vim.api.nvim_del_user_command(name)
+    end
+  end
+
   -- An empty sessionoptions is a warning: a session saved with it stores
   -- nothing, which is worth flagging before the user loses a layout to it.
   config.setup({ root = dir, sessionoptions = "" })
