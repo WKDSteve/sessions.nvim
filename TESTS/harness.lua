@@ -150,13 +150,13 @@ end
 
 local own_git = dofile(HERE .. "/sheets/_own_git.lua")
 
---- Run git in `root`, without the global and system configuration of the machine; a failure raises.
+--- Run git in `root`, without the git setup of the machine (TESTS/sheets/_own_git.lua); a failure raises.
 ---@param root string
 ---@param args string[]
 ---@return string stdout
 function H.git(root, args)
   local argv = vim.list_extend({ "git", "-C", root }, args)
-  local res = vim.system(argv, { text = true, env = own_git() }):wait()
+  local res = vim.system(argv, { text = true, env = own_git(), clear_env = true }):wait()
   H.eq(res.code, 0, table.concat(args, " ") .. ": " .. (res.stderr or ""))
   return res.stdout or ""
 end

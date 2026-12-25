@@ -87,7 +87,8 @@ function _G.git(args, cwd)
     "commit.gpgsign=false",
   }
   vim.list_extend(argv, args)
-  local r = vim.system(argv, { cwd = cwd or vim.fn.getcwd(), text = true, env = own_git() }):wait()
+  local opts = { cwd = cwd or vim.fn.getcwd(), text = true, env = own_git(), clear_env = true }
+  local r = vim.system(argv, opts):wait()
   if r.code ~= 0 then
     error(("git %s: %s"):format(table.concat(args, " "), r.stderr), 0)
   end
