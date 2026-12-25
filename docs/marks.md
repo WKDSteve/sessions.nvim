@@ -222,5 +222,6 @@ side while you decide.
 ## A store that does not decode
 
 `global.json` and `pins.json` can be edited by hand. One that is no valid JSON
-afterwards reads as an empty list; the next change moves it aside to
-`<name>.broken-<time>` and says so, instead of writing over it.
+afterwards reads as an empty list; the next change copies it to
+`<name>.corrupt` first (then `.corrupt.2`, `.corrupt.3`, ... when that name is
+taken) and says so. One that cannot be read or copied is not written over.
