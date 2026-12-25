@@ -5,9 +5,10 @@
 --- lhs; every mapping is opt-in (see docs/BINDINGS.md). An lhs may be one
 --- key or a list of them.
 ---
---- Every `:Session` subcommand that takes no *required* argument is
---- mappable, plus the `:SessionLoad` picker. `delete`/`rename` are not: a
---- keymap has no argument to pass (not a destructiveness call — `save`
+--- `COMMANDS` below names the mappable `:Session` subcommands, plus the
+--- `:SessionLoad` picker. `load_tab`, `save_layout` and `load_layout` need a
+--- name: their key opens the command's help. `delete`/`rename` are not mappable:
+--- a keymap has no argument to pass (not a destructiveness call — `save`
 --- overwrites too and is mapped). Use the picker or the commands directly.
 
 ---@class SessionsBindingsKeymaps

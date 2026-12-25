@@ -208,8 +208,8 @@ function M.check()
   vim.health.start("sessions.nvim — commands")
   if vim.fn.exists(":Session") == 2 then
     vim.health.ok(
-      ":Session registered (save, save-timestamp, load, delete, rename, list, current, "
-        .. "toggle-track, save-tab, load-tab, save-layout, load-layout)"
+      ":Session registered (save, save-timestamp, load, delete, stale, delete-stale, rename, list, "
+        .. "current, chip-toggle, toggle-track, save-tab, load-tab, save-layout, load-layout, marks)"
     )
   else
     vim.health.info(":Session not found (call setup() first)")
