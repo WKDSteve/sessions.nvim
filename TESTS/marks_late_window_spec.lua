@@ -105,7 +105,44 @@ return function(H)
     questions[2](1)
     H.eq(shown(asked), a, "answered to the end, the entry is opened as before")
     H.eq(shown(other), theirs, "in the window the menu was opened over")
+
+    -- the fzf-lua window, which stays open -----------------------------------------
+    local captured
+    package.loaded["fzf-lua"] = {
+      fzf_exec = function(_, opts)
+        captured = opts.actions
+      end,
+    }
+    local line = "a.txt\t" .. a
+    for _, case in ipairs({
+      { "default", 2, 1 },
+      { "ctrl-x", 3, 1 },
+      { "ctrl-v", 3, 1 },
+      { "ctrl-t", 1, 2 },
+    }) do
+      local name, wins, tabs = case[1], case[2], case[3]
+      asked, other = windows()
+      menu.open("fzf")
+      api.nvim_set_current_win(other)
+      captured[name]({ line })
+      H.eq(shown(other), theirs, name .. ": the file of the window gone to stays")
+      H.eq(shown(api.nvim_get_current_win()), a, name .. ": the pick is opened")
+      H.eq(#api.nvim_list_wins() - (tabs - 1) * 2, wins, name .. ": in as many windows as it asks")
+      H.eq(#api.nvim_list_tabpages(), tabs, name .. ": and tabs")
+      H.eq(shown(asked), name == "default" and a or mine, name .. ": from the window asked in")
+    end
+
+    asked, other = windows()
+    menu.open("fzf")
+    vim.cmd.edit(vim.fn.fnameescape(b))
+    api.nvim_set_current_win(other)
+    said = {}
+    captured["default"]({ line })
+    H.eq(shown(asked), b, "a window that shows another file by now keeps it")
+    H.eq(shown(other), theirs, "and so does the one gone to")
+    H.contains(said[1] or "", "not opened: ", "it is said")
   end)
+  package.loaded["fzf-lua"] = nil
   dialog.choose = real_choose
 
   vim.cmd("silent! tabonly! | silent! only!")

@@ -69,6 +69,22 @@ local function open_with(cmd, path, pos)
   end
 end
 
+---@internal
+---Where a list was asked for. The fzf-lua window stays open while another one is entered: a pick belongs to the window it
+---was opened from, or nowhere.
+---@return fun(cmd: string, path: string)
+local function opener_here()
+  local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  return function(cmd, path)
+    if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then
+      notify().warn("the window was closed or shows another file by now, not opened: " .. path)
+      return
+    end
+    vim.api.nvim_set_current_win(win)
+    open_with(cmd, path)
+  end
+end
+
 -- ---------------------------------------------------------------- edit menu
 
 ---@type { buf: integer|nil, win: integer|nil }
@@ -714,11 +730,12 @@ local function open_fzf()
     lines[i] = ("%s\t%s"):format(e.label, e.path)
     at[e.path] = { row = e.row, col = e.col }
   end
+  local open_there = opener_here()
   local function act(cmd)
     return function(selected)
       local p = M._fzf_path(selected[1])
       if p then
-        open_with(cmd, p)
+        open_there(cmd, p)
       end
     end
   end
