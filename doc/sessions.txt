@@ -388,6 +388,9 @@ toggle_track, save_tab, load_tab, save_layout, load_layout; with marks on
 also marks_menu, marks_edit, marks_add, marks_add_front, marks_pin,
 marks_remove, marks_sync, marks_debug. See docs/BINDINGS.md.
 
+`load_tab`, `save_layout` and `load_layout` need a name, which a key cannot
+pass: their key only shows the command help.
+
 ==============================================================================
 8. PUBLIC API                                                  *sessions-api*
 
