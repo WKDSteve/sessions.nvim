@@ -144,15 +144,17 @@ end
 ---@internal
 ---The pinned entries that `lines` no longer contain, each confirmed with
 ---the user through the shared dialog (one question at a time). Calls
----`done(lines)` once with the lines to persist -- a declined removal is put
----back. Dismissing a question keeps the entry.
+---`done(lines, left)` once with the lines to persist -- a declined removal is
+---put back. Dismissing a question keeps the entry, and `left` is then true:
+---entering another window dismisses it too. Over that window nothing more is
+---asked, the entries still to come are kept.
 ---@param lines string[]
----@param done fun(lines: string[])
+---@param done fun(lines: string[], left: boolean)
 local function confirm_pinned_removals(lines, done)
   local normkey = require("lib.nvim.fs.normkey")
   local pinned = marks.pinned_set()
   if not next(pinned) then
-    done(lines)
+    done(lines, false)
     return
   end
   local present = {}
@@ -171,19 +173,22 @@ local function confirm_pinned_removals(lines, done)
     end
   end
   if #leaving == 0 then
-    done(lines)
+    done(lines, false)
     return
   end
 
   local dialog = require("lib.nvim.ui.dialog")
   local i = 0
+  local left = false
+  local menu_win ---@type integer|nil
   local function step()
     i = i + 1
     local it = leaving[i]
     if not it then
-      done(lines)
+      done(lines, left)
       return
     end
+    menu_win = menu_win or vim.api.nvim_get_current_win()
     local function answer(choice)
       if choice == 2 then
         local ok, err = marks.unpin(it.path)
@@ -192,6 +197,15 @@ local function confirm_pinned_removals(lines, done)
         end
       elseif choice == 3 or choice == 0 then
         lines[#lines + 1] = it.path
+      end
+      if choice == 0 then
+        left = true
+        if vim.api.nvim_get_current_win() ~= menu_win then
+          for k = i + 1, #leaving do
+            lines[#lines + 1] = leaving[k].path
+          end
+          i = #leaving
+        end
       end
       step()
     end
@@ -215,11 +229,12 @@ end
 
 ---@internal
 ---Persist the buffer's lines as the new list. A pinned entry that left the
----list is asked about first, so `done(items)` may run after this returns
----(at once when nothing is asked); it runs once, and not at all when the
----buffer is gone or an earlier apply() of it is still waiting for its answer.
+---list is asked about first, so `done(items, left)` may run after this
+---returns (at once when nothing is asked); it runs once, and not at all when
+---the buffer is gone or an earlier apply() of it is still waiting for its
+---answer. `left`: a question was dismissed instead of answered.
 ---@param buf integer
----@param done? fun(items: table[])
+---@param done? fun(items: table[], left: boolean)
 local function apply(buf, done)
   if PENDING[buf] or not vim.api.nvim_buf_is_valid(buf) then
     return
@@ -227,7 +242,7 @@ local function apply(buf, done)
   -- Looked at and left: writing the lines back would undo what another Neovim did to the list meanwhile.
   if not vim.bo[buf].modified then
     if done then
-      done(marks.list())
+      done(marks.list(), false)
     end
     return
   end
@@ -246,7 +261,7 @@ local function apply(buf, done)
     end
   end
   local tick = vim.api.nvim_buf_get_changedtick(buf)
-  local ok, err = pcall(confirm_pinned_removals, lines, function(out)
+  local ok, err = pcall(confirm_pinned_removals, lines, function(out, left)
     PENDING[buf] = nil
     local alive = vim.api.nvim_buf_is_valid(buf)
     -- the answer may come late: only a buffer untouched since the question counts as saved by it
@@ -271,7 +286,7 @@ local function apply(buf, done)
       vim.bo[buf].modified = false
     end
     if done then
-      done(items)
+      done(items, left)
     end
   end)
   if not ok then
@@ -374,29 +389,33 @@ function M.open_edit()
     end,
   })
 
+  -- The list is saved either way. Whoever leaves the question about a pinned entry went on to something else: the entry
+  -- under the cursor would be opened over that.
+  local function open_line(cmd)
+    local line = vim.trim(vim.api.nvim_get_current_line())
+    apply(buf, function(_, left)
+      close()
+      if line == "" then
+        return
+      end
+      if left then
+        notify().info("marks saved, not opened since the question was left: " .. line)
+        return
+      end
+      open_with(cmd, line)
+    end)
+  end
   local map = function(lhs, fn, desc)
     vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true, silent = true, desc = desc })
   end
   map("q", close, "sessions marks: close")
   map("<Esc>", close, "sessions marks: close")
   map("<CR>", function()
-    local line = vim.trim(vim.api.nvim_get_current_line())
-    apply(buf, function()
-      close()
-      if line ~= "" then
-        open_with("edit", line)
-      end
-    end)
+    open_line("edit")
   end, "sessions marks: open entry")
   for _, spec in ipairs({ { "<C-v>", "vsplit" }, { "<C-x>", "split" }, { "<C-t>", "tabedit" } }) do
     map(spec[1], function()
-      local line = vim.trim(vim.api.nvim_get_current_line())
-      apply(buf, function()
-        close()
-        if line ~= "" then
-          open_with(spec[2], line)
-        end
-      end)
+      open_line(spec[2])
     end, "sessions marks: open entry in " .. spec[2])
   end
   return buf

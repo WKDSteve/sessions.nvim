@@ -135,5 +135,47 @@ return {
     { keys = "q", note = "q closes and the list follows, like :w" },
     { wait = [[vim.bo.filetype ~= "sessions-marks"]] },
     { wait = [[vim.deep_equal(_G.names(), { "def2.txt", "def1.txt" })]] },
+
+    {
+      lua = [[require("sessions.marks").pin(_G.dir .. "/keep.lua")
+      vim.cmd.edit("plain.md")
+      _G.other = vim.api.nvim_get_current_win()
+      vim.cmd("split keep.lua")
+      _G.asked = vim.api.nvim_get_current_win()
+      _G.shows = function(win)
+        return vim.fs.basename(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win)))
+      end]],
+      note = "two windows, the menu is opened over the upper one",
+    },
+    { keys = ":Session marks menu edit<CR>" },
+    { wait = [[vim.bo.filetype == "sessions-marks"]] },
+    { keys = "Gddgg<CR>", note = "a pinned line deleted, then <CR> on another entry" },
+    { wait = [[_G.dialog() ~= ""]] },
+    {
+      lua = [[vim.notify = function(msg) _G.said = msg end
+      vim.api.nvim_set_current_win(_G.other)]],
+      note = "the question is left for the lower window",
+    },
+    { wait = [[_G.dialog() == "" and vim.bo.filetype ~= "sessions-marks"]] },
+    {
+      wait = [[vim.tbl_contains(_G.names(), "keep.lua")]],
+      note = "the list is saved, the pin kept",
+    },
+    {
+      expect = [[_G.shows(_G.other) == "plain.md" and _G.shows(_G.asked) == "keep.lua"]],
+      note = "nothing is opened, in neither window",
+    },
+    {
+      lua = [[vim.api.nvim_set_current_win(_G.asked)]],
+    },
+    { keys = ":Session marks menu edit<CR>" },
+    { wait = [[vim.bo.filetype == "sessions-marks"]] },
+    { keys = "Gddgg<CR>" },
+    { wait = [[_G.dialog() ~= ""]] },
+    { keys = "<CR>", note = "answered: List only" },
+    {
+      wait = [[_G.shows(_G.asked) == "def2.txt" and _G.shows(_G.other) == "plain.md"]],
+      note = "the entry is opened in the window the menu was opened over",
+    },
   },
 }
