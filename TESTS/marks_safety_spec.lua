@@ -115,6 +115,67 @@ return function(H)
   restore_read()
   H.eq(H.read(marks.store_path()), before, "a list that could not be read is not written over")
   H.contains(warned[1] or "", "Permission denied", "which is told")
+
+  -- one entry the reader drops is copied, too
+  local copies = #aside(marks.store_path())
+  vim.fn.writefile(
+    { vim.json.encode({ items = { { path = a }, { file = "typo.txt" }, { path = b } } }) },
+    marks.store_path()
+  )
+  before = H.read(marks.store_path())
+  H.ok(marks.add(c))
+  H.eq(listed(), "a.txt,b.txt,c.txt", "the good entries stay in the list")
+  kept = aside(marks.store_path())
+  H.eq(#kept, copies + 1, "a store with one wrong entry is kept")
+  H.eq(H.read(kept[#kept]), before, "with that entry")
+  copies = #aside(marks.pins_path())
+  vim.fn.writefile({ vim.json.encode({ a, { path = b } }) }, marks.pins_path())
+  H.ok(marks.pin(c))
+  H.eq(#aside(marks.pins_path()), copies + 1, "the same for the pins")
+
+  -- a refused write of cursor positions, which nobody asked for, is told once
+  vim.fn.writefile(
+    { vim.json.encode({ items = { { path = a }, { file = "typo.txt" } } }) },
+    marks.store_path()
+  )
+  restore_quarantine = H.stub("lib.nvim.fs.quarantine", function(path)
+    return path .. ".corrupt", false, "EDQUOT"
+  end)
+  warned = {}
+  H.falsy(marks.update_context(a, 2, 0))
+  H.falsy(marks.update_context(a, 3, 0))
+  restore_quarantine()
+  H.eq(#warned, 1, "one notice for the same cause")
+
+  -- a reset without all the pins would drop their marks
+  vim.fn.delete(marks.store_path())
+  vim.fn.delete(marks.pins_path())
+  for _, p in ipairs({ a, b }) do
+    H.ok(marks.pin(p))
+  end
+  local good_pins = H.read(marks.pins_path())
+  before = H.read(marks.store_path())
+  for _, text in ipairs({ "[ broken", '{"a": "b"}', vim.json.encode({ a, { path = b } }) }) do
+    vim.fn.writefile({ text }, marks.pins_path())
+    local count, reset_err = marks.defaults_reset()
+    H.eq(count, nil, "no reset with the pins " .. text)
+    H.contains(reset_err or "", "pins.json", "the reason names the file")
+    H.eq(H.read(marks.store_path()), before, "the list stays")
+  end
+  vim.fn.writefile(vim.split(good_pins, "\n"), marks.pins_path())
+  local pins_file = marks.pins_path()
+  restore_read = H.stub("lib.nvim.fs.read", function(path)
+    if path == pins_file then
+      return nil, "open failed: Permission denied"
+    end
+    return real_read(path)
+  end)
+  local locked, locked_err = marks.defaults_reset()
+  restore_read()
+  H.eq(locked, nil, "no reset with pins that cannot be read")
+  H.contains(locked_err or "", "Permission denied")
+  H.eq(H.read(marks.store_path()), before, "the list stays")
+  H.eq(marks.defaults_reset(), 2, "with good pins it works")
   restore()
 
   -- the edit menu over a list another Neovim changes ------------------------------
