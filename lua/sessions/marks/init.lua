@@ -241,9 +241,41 @@ end
 ---@field col integer   0-based, last known cursor column
 
 ---@internal
+---Why the last read of a store failed, by path. A file that is there and cannot be read (locked, denied) is no empty
+---list: what was made from that read is not written over it.
+---@type table<string, string>
+local unread = {}
+
+---@internal
+---@param path string
+---@return string|nil text  nil: there is no such file, or `unread[path]` says why it could not be read
+local function read_text(path)
+  unread[path] = nil
+  local text, err = require("lib.nvim.fs.read")(path)
+  if not text then
+    local _, _, code = uv.fs_lstat(path)
+    if code ~= "ENOENT" and code ~= "ENOTDIR" then
+      unread[path] = tostring(err)
+    end
+  end
+  return text
+end
+
+---@internal
+---@param text string|nil
+---@return any
+local function decode(text)
+  if not text then
+    return nil
+  end
+  -- a UTF-8 BOM is what PowerShell's `Out-File` puts in front
+  return (require("lib.nvim.json").decode((require("lib.lua.strings.core").strip_bom(text))))
+end
+
+---@internal
 ---@return Sessions.Mark[]
 local function read_items()
-  local data = json.read(M.store_path())
+  local data = decode(read_text(M.store_path()))
   if type(data) ~= "table" or type(data.items) ~= "table" then
     return {}
   end
@@ -267,30 +299,35 @@ end
 
 ---@internal
 ---A store that does not decode reads as an empty list, and the next write would put that in its place: one comma
----too many in a file edited by hand, and the whole list was gone with the next mark. Such a file is moved aside
----first; one that cannot be read or moved is not written over.
+---too many in a file edited by hand, and the whole list was gone with the next mark. Such a file is copied beside
+---itself first (`lib.nvim.fs.quarantine`, no earlier copy is overwritten); one that cannot be read or copied is not
+---written over.
 ---@param path string
 ---@param is_ours fun(data: table): boolean
 ---@return boolean ok
 ---@return string|nil err
 local function keep_unreadable(path, is_ours)
-  if not uv.fs_stat(path) then
-    return true
+  -- the read the new content was made from
+  if unread[path] then
+    return false, unread[path]
   end
-  local text, read_err = require("lib.nvim.fs.read")(path)
+  local text = read_text(path)
   if not text then
-    return false, read_err
+    return unread[path] == nil, unread[path]
   end
-  local data = json.read(path)
+  local data = decode(text)
   if vim.trim(text) == "" or (type(data) == "table" and is_ours(data)) then
     return true
   end
-  local aside = path .. ".broken-" .. os.date("%Y%m%d-%H%M%S")
-  local ok, err = uv.fs_rename(path, aside)
-  if not ok then
-    return false, err
+  local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
+  if not found then
+    return false, "it does not decode, and lib.nvim.fs.quarantine is missing, update lib.nvim"
   end
-  notify().warn(("%s could not be read, kept as %s"):format(path, vim.fs.basename(aside)))
+  local backup, ok, err = quarantine(path, text)
+  if not ok then
+    return false, "it does not decode and could not be copied: " .. tostring(err)
+  end
+  notify().warn(("%s could not be read, kept as %s"):format(path, vim.fs.basename(backup)))
   return true
 end
 
@@ -353,7 +390,7 @@ end
 ---@internal
 ---@return string[]
 local function read_pins()
-  local data = json.read(M.pins_path())
+  local data = decode(read_text(M.pins_path()))
   if type(data) ~= "table" then
     return {}
   end
@@ -391,8 +428,9 @@ end
 ---@return boolean
 local function write_pins(pins)
   vim.fn.mkdir(store_dir(), "p")
-  local ok, err = keep_unreadable(M.pins_path(), function()
-    return true
+  local ok, err = keep_unreadable(M.pins_path(), function(data)
+    -- a list of paths: `read_pins` takes nothing from an object
+    return next(data) == nil or data[1] ~= nil
   end)
   if ok then
     ok, err = json.write(M.pins_path(), pins)

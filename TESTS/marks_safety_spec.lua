@@ -29,16 +29,17 @@ return function(H)
       return it.path
     end, marks.list()))
   end
-  --- The files `<path>.broken-*`.
+  --- The files `<path>.corrupt*`, sorted.
   ---@param path string
   ---@return string[]
   local function aside(path)
     local out = {}
     for name in vim.fs.dir(vim.fs.dirname(path)) do
-      if vim.startswith(name, vim.fs.basename(path) .. ".broken-") then
+      if vim.startswith(name, vim.fs.basename(path) .. ".corrupt") then
         out[#out + 1] = vim.fs.dirname(path) .. "/" .. name
       end
     end
+    table.sort(out)
     return out
   end
 
@@ -64,17 +65,56 @@ return function(H)
   local kept = aside(marks.store_path())
   H.eq(#kept, 1, "the store that did not decode is kept beside it")
   H.eq(H.read(kept[1]), broken, "as it was")
-  H.contains(warned[1] or "", "kept as global.json.broken-", "and the user is told")
+  H.contains(warned[1] or "", "kept as global.json.corrupt", "and the user is told")
   H.ok(marks.pin(c))
   H.eq(#aside(marks.pins_path()), 1, "the same for the pins")
   H.ok(marks.add(a))
-  H.eq(#aside(marks.store_path()), 1, "a good store is not moved")
+  H.eq(#aside(marks.store_path()), 1, "a good store is not copied")
 
   -- valid JSON of something else is not ours to write over either
   vim.fn.writefile({ '{"marks": ["x"]}' }, marks.store_path())
-  vim.fn.delete(kept[1])
   H.ok(marks.add(b))
-  H.eq(#aside(marks.store_path()), 1, "a file with another content is kept, too")
+  kept = aside(marks.store_path())
+  H.eq(#kept, 2, "a file with another content is kept, too, beside the first one")
+  H.eq(H.read(kept[1]), broken, "which is still there, although both broke within a second")
+  H.contains(H.read(kept[2]), '{"marks": ["x"]}', "each with its own bytes")
+  vim.fn.writefile({ '{"a": "b"}' }, marks.pins_path())
+  H.ok(marks.pin(c))
+  H.eq(#aside(marks.pins_path()), 2, "an object is no list of pins")
+
+  -- without a copy the file stays
+  local restore_quarantine = H.stub("lib.nvim.fs.quarantine", function(path)
+    return path .. ".corrupt.3", false, "ENOSPC"
+  end)
+  vim.fn.writefile({ "{ no room for a copy" }, marks.store_path())
+  warned = {}
+  marks.add(a)
+  restore_quarantine()
+  H.contains(
+    H.read(marks.store_path()),
+    "{ no room for a copy",
+    "a store that cannot be copied is not replaced"
+  )
+  H.contains(warned[1] or "", "ENOSPC", "and the reason is told")
+
+  -- a store that cannot be read for a moment is no empty one, also when it can be read again at the write
+  vim.fn.delete(marks.store_path())
+  marks.set_paths({ a, b })
+  local before = H.read(marks.store_path())
+  local real_read = require("lib.nvim.fs.read")
+  local store, denied = marks.store_path(), 1
+  local restore_read = H.stub("lib.nvim.fs.read", function(path)
+    if path == store and denied > 0 then
+      denied = denied - 1
+      return nil, "open failed: Permission denied"
+    end
+    return real_read(path)
+  end)
+  warned = {}
+  marks.add(c)
+  restore_read()
+  H.eq(H.read(marks.store_path()), before, "a list that could not be read is not written over")
+  H.contains(warned[1] or "", "Permission denied", "which is told")
   restore()
 
   -- the edit menu over a list another Neovim changes ------------------------------
