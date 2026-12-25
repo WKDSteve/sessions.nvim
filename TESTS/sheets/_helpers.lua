@@ -69,6 +69,8 @@ function _G.write(path, lines)
   return path
 end
 
+local own_git = dofile(_G.ROOT .. "/TESTS/sheets/_own_git.lua")
+
 ---Run git in `cwd` (default the current directory); a failure raises.
 ---@param args string[]
 ---@param cwd string|nil
@@ -85,7 +87,7 @@ function _G.git(args, cwd)
     "commit.gpgsign=false",
   }
   vim.list_extend(argv, args)
-  local r = vim.system(argv, { cwd = cwd or vim.fn.getcwd(), text = true }):wait()
+  local r = vim.system(argv, { cwd = cwd or vim.fn.getcwd(), text = true, env = own_git() }):wait()
   if r.code ~= 0 then
     error(("git %s: %s"):format(table.concat(args, " "), r.stderr), 0)
   end
