@@ -16,9 +16,7 @@ return function(H)
   ---@param args string[]
   ---@return string
   local function git(args)
-    local res = vim.system(vim.list_extend({ "git", "-C", root }, args), { text = true }):wait()
-    H.eq(res.code, 0, table.concat(args, " ") .. ": " .. (res.stderr or ""))
-    return res.stdout or ""
+    return H.git(root, args)
   end
   git({ "init", "-q" })
   for _, name in ipairs({ "s1.vim", "s[12].vim" }) do
