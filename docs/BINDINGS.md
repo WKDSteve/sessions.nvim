@@ -59,11 +59,13 @@ keys live. which-key v2's `register` API is no longer used; v3's `add` is.
 
 ### Why `delete` and `rename` have no keymap
 
-Every `:Session` subcommand that takes no **required** argument is mappable;
-`delete` and `rename` are the two that aren't, and that is the whole reason
-they are missing. `:Session delete <name>` needs a name and a bare keypress
-has nothing to pass. It is not about them being destructive — `:Session save`
-overwrites just as readily and is mappable.
+`delete` and `rename` are missing because they need a name:
+`:Session delete <name>` has nothing to receive from a bare keypress. It is
+not about them being destructive — `:Session save` overwrites just as readily
+and is mappable. `load_tab`, `save_layout` and `load_layout` need a name too;
+their key opens the command's help, which asks for it. `stale`,
+`delete-stale` and the `marks` subcommands not listed above have no
+keymap name.
 
 Setting `keymaps.delete` says so explicitly rather than reporting an unknown
 key, since it is a real subcommand and not a typo. Use `picker`

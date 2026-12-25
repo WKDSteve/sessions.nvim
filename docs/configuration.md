@@ -128,13 +128,16 @@ require("sessions").setup({
     buftypes  = { "quickfix", "nofile", "prompt" },
     filetypes = { "gitcommit", "gitrebase" },
     paths     = { "/tmp/", "/private/tmp/" },
-    -- %TEMP% is automatically added on Windows.
+    -- That is the default outside Windows; on Windows it is %TEMP% instead.
+    -- %TEMP% is added there to your own list as well.
   },
 
   -- Normal-mode keymaps. Disabled by default. Set to a table to enable:
-  -- Names: save, load, save_ts, list, current, picker, toggle_track,
-  -- save_tab, load_tab, save_layout, load_layout. (`delete`/`rename` take
-  -- required arguments, so they cannot be mapped — use `picker`.)
+  -- Names: save, load, save_ts, list, current, chip_toggle, picker,
+  -- toggle_track, save_tab, load_tab, save_layout, load_layout. (`delete` and
+  -- `rename` need a name, so they cannot be mapped -- use `picker`. The keys of
+  -- `load_tab`, `save_layout` and `load_layout` open the command's help, which
+  -- asks for the name.)
   -- With marks on, also: marks_menu, marks_edit, marks_add, marks_add_front,
   -- marks_pin, marks_remove, marks_sync, marks_debug.
   keymaps = false, -- or { save = "<leader>ssa", picker = "<leader>spi", ... }

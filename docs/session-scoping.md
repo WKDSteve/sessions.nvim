@@ -20,9 +20,9 @@ into it, leaving every other open tab untouched — unlike `:Session load`,
 which collapses to a single tab.
 
 Auto-naming, `relative_paths`, and `root_remap` all apply the same way
-they do to full sessions; `metadata`, hooks' `on_save`/`on_load` (still
-fires), and the remembered last-loaded state do not (those track the full
-workspace session, not tab snapshots).
+they do to full sessions, and the `on_save`/`on_load` hooks fire too.
+`metadata`, the other sidecars and the remembered last-loaded state do not
+(those track the full workspace session, not tab snapshots).
 
 ## Window-layout snapshots
 

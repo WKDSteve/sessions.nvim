@@ -163,7 +163,7 @@ Default values (pass to setup(opts)): >lua
     sessionoptions = "buffers,curdir,tabpages,winsize,help,folds",
 
     -- Rewrite the saved cwd to a portable placeholder, re-anchored to cwd
-    -- on load. See |sessions-portability| / docs/portability.md.
+    -- on load. See docs/portability.md.
     relative_paths = false,
 
     -- Old-root -> new-root path prefixes translated when loading, for
@@ -190,8 +190,28 @@ Default values (pass to setup(opts)): >lua
     -- session on exit, unless it was loaded or saved in that Neovim.
     autosave_name = true,
 
+    -- On exit, always also write the session `default_name` ("last"), what
+    -- |:LastSession| loads. Skipped when no real file buffer is open.
+    save_last = true,
+
     -- Write a .{name}.json companion file next to each .vim session.
     metadata = true,
+
+    -- Sidecars put back with a session: the tabline's buffer order
+    -- (`vim.t.bufs`), ui.nvim's pinned buffers, the state of filetree.nvim's
+    -- own tree and casedesk.nvim's reading copies. Each is a no-op without
+    -- its plugin.
+    restore_buffer_order = true,
+    restore_pinned_buffers = true,
+    restore_tree = true,
+    restore_logviews = true,
+
+    -- A sign in a tree view on every default and pin of the marks.
+    -- { sign = "<one cell>" } for another sign, false to leave it out.
+    tree = true,
+
+    -- Attach opts.title = "Sessions" to notify calls.
+    notify_title = true,
 
     -- Callbacks invoked after save/load (errors swallowed via pcall). Other
     -- plugins listen to the User events SessionsSavePost / SessionsLoadPost
@@ -209,7 +229,7 @@ Default values (pass to setup(opts)): >lua
       buftypes  = { "quickfix", "nofile", "prompt" },
       filetypes = { "gitcommit", "gitrebase" },
       paths     = { "/tmp/", "/private/tmp/" },
-      -- %TEMP% is automatically added on Windows.
+      -- That is the default outside Windows; on Windows it is %TEMP%.
     },
 
     -- Normal-mode keymaps. Disabled by default (keymaps = false).
@@ -220,6 +240,38 @@ Default values (pass to setup(opts)): >lua
     -- Register a which-key group label for the keymap prefix, if
     -- which-key is installed and at least one keymap is configured.
     which_key = { enable = true },
+
+    -- The mark list, off by default: see docs/marks.md.
+    marks = {
+      enable = false,
+      scope = "global",            -- "global" | "project"
+      defaults = {},
+      import_harpoon = true,
+      context_debounce_ms = 200,
+      menu = { ui = "auto", pin_marker = "📌 pin" }, -- also preview_keys
+      preview = { max_kb = 1536, max_lines = 4000 },
+      select_key = false,          -- e.g. "<leader>%d"
+      preview_key = false,         -- e.g. "<M-%d>"
+    },
+
+    -- A corner indicator (needs ui.nvim's ui.kit); while shown it replaces
+    -- the save/load notify. See docs/statusline.md.
+    chip = {
+      enable = true,
+      anchor = "bottom-left",
+      shape = "dock_left",
+      color = nil,
+      dock = true,
+      track_mode = false,
+      row_offset = nil,
+      col_offset = nil,
+      min_width = nil,
+      text = "modern",             -- "modern" | "classic_text" | table
+      timeout_ms = 3000,           -- false = stay up
+      pulse = false,
+      pulse_color = nil,
+      pulse_duration_ms = nil,
+    },
   }
 <
 
@@ -247,7 +299,7 @@ command.
     `default_name` -- see |sessions-naming|.
 
 :Session delete <name>                                    *:Session-delete*
-    Permanently delete a session file (and its metadata companion).
+    Permanently delete a session file and its sidecars.
 
 :Session rename <old> <new>                                *:Session-rename*
     Rename a session with all that belongs to it: metadata, buffer order,
@@ -271,12 +323,39 @@ command.
     If [name] is omitted, the currently active session (or `default_name`) is
     used. The `root` directory must be inside a git repository.
 
+:Session stale                                             *:Session-stale*
+    List saved sessions whose recorded branch no longer exists.
+
+:Session delete-stale                               *:Session-delete-stale*
+    Delete every session |:Session-stale| lists, after one confirm.
+
+:Session chip-toggle                                 *:Session-chip-toggle*
+    Show or hide the corner chip.
+
+:Session save-tab [name]                                *:Session-save-tab*
+    Save only the current tab's windows, under `root/.tabs/`.
+
+:Session load-tab <name>                                *:Session-load-tab*
+    Load a tab snapshot into a new tab.
+
+:Session save-layout <name>                          *:Session-save-layout*
+    Save the window-split structure only, under `root/layouts/`.
+
+:Session load-layout <name>                          *:Session-load-layout*
+    Restore a split structure onto the open buffers.
+
+:Session marks [menu [kind]]                               *:Session-marks*
+    Open the mark list (needs `marks.enable = true`). Further subcommands:
+    add, remove, pin, unpin, defaults sync, defaults reset, select <n>,
+    preview <n>, list, debug, import-harpoon. See docs/marks.md.
+
                                                               *:LastSession*
 :LastSession
-    Load wherever you left off -- the same resolution as a bare
-    |:Session-load| (no [name]): the current project/branch's own session
-    first, else the remembered last-loaded/saved one, else `default_name`
-    (see |sessions-naming|). A plain, separate, single-word command
+    Load the `default_name` ("last") session, which every exit writes
+    (`save_last`). With no such file yet, or `save_last = false`, it resolves
+    like a bare |:Session-load| (no [name]): the current project/branch's own
+    session first, else the remembered last-loaded/saved one, else
+    `default_name` (see |sessions-naming|). A plain, separate, single-word command
     specifically so `nvim +LastSession` works without CLI-arg quoting — the
     general `nvim '+Session load ...'` form needs quoting since it is
     multiple shell words.
@@ -304,6 +383,11 @@ To disable individual keymaps: >lua
   }
 <
 
+Names: save, load, save_ts, list, current, chip_toggle, picker,
+toggle_track, save_tab, load_tab, save_layout, load_layout; with marks on
+also marks_menu, marks_edit, marks_add, marks_add_front, marks_pin,
+marks_remove, marks_sync, marks_debug. See docs/BINDINGS.md.
+
 ==============================================================================
 8. PUBLIC API                                                  *sessions-api*
 
@@ -313,21 +397,25 @@ can react without parsing notification messages.
 require("sessions").setup(opts?)
     Configure and activate the plugin (idempotent).
 
-require("sessions").save(name?)                       -> ok, path_or_err
+require("sessions").save(name?)                -> ok, path_or_err, stale
     Save a session. Returns (true, path) on success, (false, err) on failure.
+    `stale` lists buffers dropped because their file no longer exists.
 
-require("sessions").load(name?)                   -> ok, path_or_err, hidden
-    Load a session. Third return value lists buffer names that had unsaved
-    changes and were hidden (not discarded) to allow the load.
+require("sessions").load(name?)         -> ok, path_or_err, hidden, stale
+    Load a session. `hidden` lists buffer names that had unsaved changes and
+    were hidden (not discarded) to allow the load.
 
 require("sessions").list()                              -> string[]
     Return absolute paths to all stored `.vim` session files.
 
 require("sessions").delete(name)                        -> ok, err
-    Delete a session and its metadata.
+    Delete a session and its sidecars.
 
 require("sessions").rename(old, new)                    -> ok, err
-    Rename a session and its metadata.
+    Rename a session and its sidecars.
+
+require("sessions").pick()
+    Open the session picker (|:SessionLoad|).
 
 require("sessions").current()                           -> string|nil
     Return the name of the active session, or nil. Suitable for statusline

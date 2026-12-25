@@ -58,10 +58,12 @@ actually gets you branch-switching behavior is manual:
 ```
 
 Skipping the first `:Session save` before switching is worse than it looks
-with the default `autosave_name = true`: `VimLeavePre` still autosaves on
-exit, and by then `git` reports the *new* branch — so the old branch's
-still-open buffers get saved **into the new branch's own session file**,
-overwriting whatever was genuinely saved there. (With a fixed
+with the default `autosave_name = true` when no session was loaded or saved in
+this Neovim yet: `VimLeavePre` still autosaves on exit, and by then `git`
+reports the *new* branch — so the old branch's still-open buffers get saved
+**into the new branch's own session file**, overwriting whatever was genuinely
+saved there. (With a session loaded or saved, the autosave writes to that one
+instead.) (With a fixed
 `autosave_name` string it was merely imprecise — everything landed in one
 shared slot instead. Auto-resolving made a skipped save actively
 destructive to the target branch's session, not just uninformative.)
