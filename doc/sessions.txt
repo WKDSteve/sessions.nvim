@@ -461,7 +461,7 @@ Characters unsafe for filenames (slashes, spaces, etc.) are replaced with
 `my-project`.
 
 The table above governs |:Session-save| with no [name], and |:Session-load|
-when a [name] *is* given. A bare |:Session-load| (no [name]) and autoload
+when a [name] is given. A bare |:Session-load| (no [name]) and autoload
 resolve in priority order instead:
 
   1. The auto-resolved name for the CURRENT project/branch (the table
