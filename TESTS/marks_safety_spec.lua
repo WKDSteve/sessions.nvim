@@ -181,6 +181,9 @@ return function(H)
   -- the edit menu over a list another Neovim changes ------------------------------
   local menu = require("sessions.marks.menu")
   local d = file("d.txt")
+  -- no pins left from above: the menu asks before a pinned line leaves the list, and the answer comes later
+  vim.fn.delete(marks.pins_path())
+  H.eq(next(marks.pinned_set()), nil, "nothing is pinned")
   marks.set_paths({ a, b })
   ---@return integer buf
   local function open()
