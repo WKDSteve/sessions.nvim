@@ -140,6 +140,10 @@ that keeps its own sidecar (`.<name>.<what>.json`) move or remove it; a failed r
 | `SessionsNvim` | `VimLeavePre` | Autosave (`autosave`), snapshot as `last` (`save_last`), flush pending mark positions (`marks.enable`) |
 | `SessionsNvim` | `BufAdd`, `BufDelete`, `WinNew`, `WinClosed`, `TabNewEntered`, `TabClosed` | Mark the session dirty for the statusline (only with `autosave`) |
 | `SessionsNvim` | `BufLeave` | Record the cursor position of a marked file (`marks.enable`) |
+| (none) | `DirChanged` `global` | While a session is sourced, to notice that its script left the session's folder; removed right after |
+| `SessionsMarksMenu` | `TextChanged`, `TextChangedI`, `BufWriteCmd`, `BufLeave`, `WinClosed` | Buffer-local in the marks menu: mark the pins, apply on `:w` and on leaving |
+
+Saving a session also fires Neovim's own `SessionWritePost`, once the file is in its place.
 
 ## Autocmds
 
