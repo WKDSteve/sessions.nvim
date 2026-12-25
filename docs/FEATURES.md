@@ -49,7 +49,9 @@ resolution and metadata.
   `:Session rename <old> <new>`, `:Session list`, `:Session current`
 - **Keymaps:** `save`, `load`, `save_ts`, `list`, `current`, `chip_toggle`,
   `picker` (`:SessionLoad`), `toggle_track`, `save_tab`, `load_tab`,
-  `save_layout`, `load_layout`. All disabled by default.
+  `save_layout`, `load_layout`. All disabled by default. `load_tab`,
+  `save_layout` and `load_layout` need a name, which a key cannot pass: their
+  key only shows the command help.
 
   Extended 2026-08-24, closing the flag/option audit's entry about `current`
   and the picker having no keymap. The list had been a hardcoded four while
