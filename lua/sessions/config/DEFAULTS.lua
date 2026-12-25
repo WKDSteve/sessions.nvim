@@ -87,12 +87,14 @@ return {
     paths = {},
   },
   -- Optional normal-mode keymaps; `false` (the default) registers none.
-  -- Set to a table of name -> lhs. Available names, one per `:Session`
-  -- subcommand that takes no required argument, plus the picker:
-  --   save, load, save_ts, list, current, picker, toggle_track,
+  -- Set to a table of name -> lhs. Available names (`:Session` subcommands
+  -- and the picker):
+  --   save, load, save_ts, list, current, chip_toggle, picker, toggle_track,
   --   save_tab, load_tab, save_layout, load_layout
   -- `delete` and `rename` are deliberately absent: both require a name, and
   -- a bare keypress has nothing to pass. Use `picker` or the commands.
+  -- `load_tab`, `save_layout` and `load_layout` need a name too: their key
+  -- opens the command's help, which asks for it.
   --
   -- With `marks.enable = true` the list also takes: marks_menu, marks_edit,
   -- marks_add, marks_add_front, marks_pin, marks_remove, marks_sync,

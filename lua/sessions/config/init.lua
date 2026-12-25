@@ -95,6 +95,7 @@ local KNOWN = {
     save_ts = true,
     list = true,
     current = true,
+    chip_toggle = true,
     picker = true,
     toggle_track = true,
     save_tab = true,

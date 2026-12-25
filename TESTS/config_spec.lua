@@ -128,6 +128,18 @@ return function(H)
   H.eq(config.get().keymaps.rename, "gQr", "as does keymaps.rename")
   H.eq(config.get().keymaps.save, "gQs", "alongside an ordinary mappable name")
 
+  -- Every name the keymap module can declare must survive validation: a name the schema forgot is
+  -- stripped from the config, and the user's key is silently never bound.
+  local declared = require("sessions.bindings.keymaps").attach({}, false)
+  local all = {}
+  for i, entry in ipairs(declared) do
+    all[entry.name] = "gQ" .. i
+  end
+  H.ok(all.chip_toggle, "chip_toggle is one of the declared actions")
+  config.setup({ keymaps = all })
+  H.eq(#config.issues(), 0, "no declared keymap name is reported as unknown")
+  H.eq(config.get().keymaps.chip_toggle, all.chip_toggle, "and chip_toggle survives into cfg")
+
   config.setup({})
 
   -- ------------------------------------------------- the %TEMP% blacklist

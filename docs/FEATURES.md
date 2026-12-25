@@ -29,8 +29,9 @@ Branch- and project-aware session management built on Neovim's own
 Auto-resolves a session name from the current project root (nearest
 `.git`, `package.json`, `Makefile`, `Cargo.toml`, `go.mod`, ...) and git
 branch when no explicit name is given to `:Session save`, e.g.
-`myapp_feature-login`. Only governs saving with an omitted name — loading
-with an omitted name instead prefers the remembered last-loaded session.
+`myapp_feature-login`. Loading with an omitted name prefers that project's
+own session when it exists, else the remembered last-loaded one (see
+[Session Naming](configuration.md#session-naming)).
 
 - **Module:** `lua/sessions/init.lua`, `lua/sessions/git.lua`
 - **Config:** `opts.branch_aware` (default `true`), `opts.project_aware`
@@ -46,8 +47,7 @@ resolution and metadata.
 - **Usercmds:** `:Session save [name]`, `:Session save-timestamp`,
   `:Session load [name]`, `:Session delete <name>`,
   `:Session rename <old> <new>`, `:Session list`, `:Session current`
-- **Keymaps:** one per `:Session` subcommand that takes no required
-  argument, plus the picker — `save`, `load`, `save_ts`, `list`, `current`,
+- **Keymaps:** `save`, `load`, `save_ts`, `list`, `current`, `chip_toggle`,
   `picker` (`:SessionLoad`), `toggle_track`, `save_tab`, `load_tab`,
   `save_layout`, `load_layout`. All disabled by default.
 
@@ -62,8 +62,8 @@ resolution and metadata.
 ## Clean save
 
 Blacklisted buffer types (`quickfix`, `nofile`, `prompt`), filetypes
-(`gitcommit`, `gitrebase`), and path prefixes (`/tmp/`, `/private/tmp/`,
-plus `%TEMP%` auto-added on Windows) are wiped from the buffer list before
+(`gitcommit`, `gitrebase`), and path prefixes (`/tmp/` and `/private/tmp/`,
+on Windows `%TEMP%` instead) are wiped from the buffer list before
 `:mksession` runs, so a saved session doesn't reload quickfix noise or
 scratch/temp buffers. A listed buffer is wiped whether or not it is loaded:
 the `badd` entries a session load leaves unvisited are still recorded by
