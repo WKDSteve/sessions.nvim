@@ -399,14 +399,16 @@ return function(H)
   require("sessions.state").set_last_loaded(config.get(), "autoloaded")
   vim.cmd("silent! %bwipeout!")
 
-  local loaded_notices = {}
+  local loaded_notices, warned_notices = {}, {}
   local restore_notify = H.stub("lib.nvim.notify", {
     create = function()
       return {
         info = function(msg)
           loaded_notices[#loaded_notices + 1] = tostring(msg)
         end,
-        warn = function() end,
+        warn = function(msg)
+          warned_notices[#warned_notices + 1] = tostring(msg)
+        end,
         error = function() end,
       }
     end,
@@ -507,6 +509,34 @@ return function(H)
     H.eq(#vim.api.nvim_list_wins(), wins_before, "the float is closed again")
     H.eq(#loaded_notices, notices_before + 1, "and a yes restores the session")
     H.eq(core.current(), "hand-rolled", "which is the remembered one")
+
+    -- The float stays open while the user goes elsewhere: a yes is about the session it names.
+    H.ok(core.save("other-one"))
+    require("sessions.state").set_last_loaded(config.get(), "hand-rolled")
+    load_module().enable()
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    require("sessions.state").set_last_loaded(config.get(), "other-one")
+    vim.api.nvim_feedkeys("y", "x", false)
+    H.eq(core.current(), "hand-rolled", "the session of the question is restored, not another one")
+
+    -- In another directory it would be anchored to that one: nothing is restored, and it is said.
+    local cwd = vim.fn.getcwd()
+    H.ok(core.save("other-one"))
+    require("sessions.state").set_last_loaded(config.get(), "hand-rolled")
+    load_module().enable()
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    vim.cmd.cd(vim.fn.fnameescape(vim.fn.fnamemodify(cwd, ":h")))
+    local current = core.current()
+    vim.api.nvim_feedkeys("y", "x", false)
+    local now = core.current()
+    vim.cmd.cd(vim.fn.fnameescape(cwd))
+    H.eq(now, current, "a yes in another directory restores nothing")
+    H.contains(
+      table.concat(warned_notices, "\n"),
+      "`:Session load hand-rolled`",
+      "naming the way to it"
+    )
+    core.delete("other-one")
 
     no_kit()
   end

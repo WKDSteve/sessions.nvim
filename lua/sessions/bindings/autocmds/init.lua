@@ -162,8 +162,9 @@ function M.enable()
 
       local core = require("sessions.core")
 
-      local function do_autoload()
-        local ok, path, _, stale = core.load(nil)
+      ---@param name? string  The session a question named; without one the load resolves it.
+      local function do_autoload(name)
+        local ok, path, _, stale = core.load(name)
         if ok then
           if not require("sessions.chip").is_active() then
             n.info("autoloaded: " .. (path or ""))
@@ -173,7 +174,7 @@ function M.enable()
           end
           require("sessions.chip").refresh()
           require("sessions.chip").pulse()
-        elseif select(2, core.peek()) then
+        elseif name or select(2, core.peek()) then
           -- There is a session and it did not come back whole: said, or the half on screen is taken for it.
           n.error("autoload failed: " .. tostring(path))
         end
@@ -184,10 +185,23 @@ function M.enable()
         if not exists then
           return
         end
+        -- The hand-rolled float stays open while another window is entered. A yes means the session it names, and that
+        -- one is anchored to the directory it was found from.
+        local cwd = fn.getcwd()
         M.float_confirm(("Restore session '%s'?"):format(si.name), function(yes)
-          if yes then
-            do_autoload()
+          if not yes then
+            return
           end
+          if fn.getcwd() ~= cwd then
+            n.warn(
+              ("'%s' not restored: the directory is another one by now. `:Session load %s` restores it"):format(
+                si.name,
+                si.name
+              )
+            )
+            return
+          end
+          do_autoload(si.name)
         end)
       else
         do_autoload()
