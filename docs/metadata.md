@@ -28,5 +28,10 @@ local meta = require("sessions").metadata("myapp_feature-login")
 ordered `vim.t.bufs` list (NvChad's tabufline, …) is in use. It holds each
 tabpage's buffer order so `:mksession` — which cannot serialize a tab-local
 variable — does not lose it. See
-[FEATURES.md](FEATURES.md#tabline-buffer-order-vimtbufs). Both sidecars are
-moved by `:Session rename` and removed by `:Session delete`.
+[FEATURES.md](FEATURES.md#tabline-buffer-order-vimtbufs).
+
+Three more follow the same pattern, each only when there is something to
+record: `.{name}.pins.json` (`restore_pinned_buffers`), `.{name}.tree.json`
+(`restore_tree`) and `.{name}.logviews.json` (`restore_logviews`). All of
+them, like `.{name}.json` itself, are moved by `:Session rename` and removed
+by `:Session delete`.
