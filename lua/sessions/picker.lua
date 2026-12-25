@@ -2,7 +2,8 @@
 ---@brief :SessionLoad — session picker with live preview (buffer list + timestamp
 ---@description
 --- + branch, from metadata) and multi-select delete. Backed by
---- Snacks.picker (preferred) or telescope.nvim, whichever is available —
+--- Snacks.picker or telescope.nvim, whichever is available, Snacks first unless
+--- pickers.nvim is set to telescope —
 --- neither is a hard dependency; :SessionLoad just errors out with a clear
 --- message if neither is installed.
 
@@ -287,18 +288,32 @@ local function pick_telescope()
   return true
 end
 
----Open the session picker (Snacks.picker preferred, falls back to Telescope).
+---@type table<string, fun(): boolean>
+local BACKENDS = { snacks = pick_snacks, telescope = pick_telescope }
+
+---The backends of this list, best first: Snacks, then Telescope, with the engine set in pickers.nvim in front when it
+---is one of the two (`lib.nvim.pick.auto`). A lib.nvim without it keeps this order.
+---@return string[]
+function M.engines()
+  local order = { "snacks", "telescope" }
+  local has_pick, pick = pcall(require, "lib.nvim.pick")
+  if has_pick and type(pick.auto) == "function" then
+    return pick.auto(order, { listed = true })
+  end
+  return order
+end
+
+---Open the session picker (Snacks.picker or Telescope, in the order of `M.engines`).
 ---<CR> loads the selected session; <C-d> deletes the (multi-)selection.
 function M.pick()
   if #require("sessions.core").list() == 0 then
     notify().info("no sessions saved yet")
     return
   end
-  if pick_snacks() then
-    return
-  end
-  if pick_telescope() then
-    return
+  for _, name in ipairs(M.engines()) do
+    if BACKENDS[name]() then
+      return
+    end
   end
   notify().error(":SessionLoad requires snacks.nvim (with picker) or telescope.nvim")
 end

@@ -3,6 +3,7 @@
 `:SessionLoad` opens a session picker with live preview — backed by
 [Snacks.picker](https://github.com/folke/snacks.nvim) if available,
 otherwise [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim).
+With pickers.nvim set to one of the two, that one goes first.
 Neither is a hard dependency: if you have neither installed, `:SessionLoad`
 just prints an error telling you so; every other `:Session` command works
 without them.
@@ -23,5 +24,8 @@ Or from Lua: `require("sessions").pick()`.
   every session about to be removed before anything is deleted.
 
 Which backend is used is decided automatically: Snacks first, then
-Telescope. There's no config option to pick one over the other — install
-just the one you want if that matters to you.
+Telescope. There's no config option of sessions.nvim for it: the `engine` of
+[pickers.nvim](https://github.com/WKDSteve/pickers.nvim) puts Snacks or
+Telescope in front, when that one is installed (this needs a lib.nvim with
+`pick.auto`). With another engine there (`auto`, `fzf`, `native`) the order
+stays: this list has no fzf-lua form.

@@ -166,7 +166,9 @@ The groups are those of `ui.kit.shortlist`'s `preview_keys` (see ui.nvim's
 labels (`C:/…/parent/file.ext`), preview the file, and open an entry with the
 same `<C-x>`/`<C-v>`/`<C-t>` variants. `auto` — the default — tries `kit`
 first, then the first of these installed, and falls back to `edit`, which
-needs nothing at all.
+needs nothing at all. The engine set in pickers.nvim plays no part here
+(unlike in [`:SessionLoad`](picker.md)): the marks are a short list in your own
+order, picked by its number, and need no prompt to search with.
 
 ## Keymaps
 

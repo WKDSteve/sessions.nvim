@@ -396,7 +396,8 @@ marker when the window/buffer layout has changed since the last save/load.
 
 `:SessionLoad` opens a session list with live preview (buffer list, save
 timestamp, branch, cwd) and multi-select delete, backed by Snacks.picker if
-available, else Telescope — neither is a hard dependency, and every other
+available, else Telescope (the `engine` of pickers.nvim puts its choice of the
+two first) — neither is a hard dependency, and every other
 `:Session` command works without either installed.
 
 - **Module:** `lua/sessions/picker.lua`

@@ -104,6 +104,28 @@ return function(H)
     no_snacks()
     undo_telescope()
 
+    local pick = require("lib.nvim.pick")
+    if type(pick.auto) ~= "function" then
+      print("n/a  the backend named with pickers.nvim: this lib.nvim has no pick.auto")
+    else
+      local undo_first = H.stub("snacks", {})
+      local undo_second = H.stub("telescope", {})
+      pick.register("sessions-health", {
+        engine = function()
+          return "telescope"
+        end,
+      })
+      check()
+      pick.unregister("sessions-health")
+      H.ok(
+        reported("ok", "telescope.nvim found"),
+        "with pickers.nvim on telescope, that one is named"
+      )
+      H.falsy(reported("ok", "snacks.nvim found"), "and not snacks")
+      undo_second()
+      undo_first()
+    end
+
     local undo_kit = H.stub("ui.kit", {})
     check()
     H.ok(reported("ok", "ui.nvim found"), "an installed ui.nvim is picked up")

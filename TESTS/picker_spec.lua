@@ -365,6 +365,133 @@ return function(H)
     no_snacks_again()
   end
 
+  -- The engine of pickers.nvim ------------------------------------------------
+
+  do
+    local pick = require("lib.nvim.pick")
+    if type(pick.auto) ~= "function" then
+      print("n/a  the engine of pickers.nvim: this lib.nvim has no pick.auto")
+    else
+      H.ok(core.save("alpha"))
+      local opened = {} ---@type string[]
+      local undo = {
+        H.stub("snacks", {
+          picker = {
+            pick = function()
+              opened[#opened + 1] = "snacks"
+            end,
+          },
+        }),
+        H.stub("telescope", {}),
+        H.stub("telescope.pickers", {
+          new = function()
+            return {
+              find = function()
+                opened[#opened + 1] = "telescope"
+              end,
+            }
+          end,
+        }),
+        H.stub("telescope.finders", { new_table = function() end }),
+        H.stub("telescope.config", { values = { generic_sorter = function() end } }),
+        H.stub("telescope.actions", {}),
+        H.stub("telescope.actions.state", {}),
+        H.stub("telescope.previewers", { new_buffer_previewer = function() end }),
+      }
+
+      ---Which backend `pick()` opens with a provider that is `provider`, and how often it was asked.
+      ---@param chosen (fun(): any)|nil  nil: a pickers.nvim without `engine()`
+      local function open_with(chosen)
+        opened = {}
+        local asked = 0
+        pick.register("sessions-pickers", {
+          engine = chosen and function()
+            asked = asked + 1
+            return chosen()
+          end,
+        })
+        local ok, err = pcall(picker.pick)
+        pick.unregister("sessions-pickers")
+        assert(ok, err)
+        return table.concat(opened, " "), asked
+      end
+      local function says(name)
+        return function()
+          return name
+        end
+      end
+
+      notified = {}
+      picker.pick()
+      H.eq(table.concat(opened, " "), "snacks", "without pickers.nvim: snacks, as before")
+      H.eq((open_with(says("telescope"))), "telescope", "pickers.nvim on telescope: telescope")
+      H.eq((open_with(says("snacks"))), "snacks", "pickers.nvim on snacks: snacks")
+      for what, chosen in pairs({
+        ['on "auto"'] = says(nil),
+        ["on fzf-lua, which this list has no form for"] = says("fzf-lua"),
+        ["on its native list"] = says("native"),
+        ["with an engine() that raises"] = function()
+          error("no config", 0)
+        end,
+        ["with a name lib.nvim.pick does not know"] = says("fzf"),
+      }) do
+        H.eq((open_with(chosen)), "snacks", "pickers.nvim " .. what .. ": as before")
+      end
+      H.eq((open_with(nil)), "snacks", "a pickers.nvim without engine(): as before")
+      H.eq(#notified, 0, "and not a word about any of it")
+
+      -- chosen but not installed: the other one of the list
+      local gone = H.stub("telescope", false)
+      H.eq(
+        (open_with(says("telescope"))),
+        "snacks",
+        "a chosen backend that is not installed: the other one"
+      )
+      gone()
+
+      local real_auto = pick.auto
+      pick.auto = nil
+      local got, asked = open_with(says("telescope"))
+      pick.auto = real_auto
+      H.eq(got, "snacks", "a lib.nvim without pick.auto: as before")
+      H.eq(asked, 0, "and nobody is asked")
+
+      -- the marks menu has its own order (`marks.menu.ui`) and asks nobody
+      local autos = 0
+      pick.auto = function(...)
+        autos = autos + 1
+        return real_auto(...)
+      end
+      local undo_marks = H.stub("sessions.marks", {
+        list = function()
+          return { { path = "/marks/one.txt", row = 1, col = 0 } }
+        end,
+        label = function(path)
+          return path
+        end,
+        scope_key = function()
+          return "spec"
+        end,
+      })
+      H.fresh("sessions.marks.menu").open("snacks")
+      H.fresh("sessions.marks.menu")
+      undo_marks()
+      pick.auto = real_auto
+      H.eq(autos, 0, "the marks menu does not follow pickers.nvim")
+      H.eq(opened[#opened], "snacks", "and opens what it is told to")
+
+      H.eq(package.loaded["pickers"], nil, "pickers.nvim is not loaded for any of it")
+      H.eq(package.loaded["pickers.pick_provider"], nil, "nor its provider")
+
+      for i = #undo, 1, -1 do
+        undo[i]()
+      end
+      for _, p in ipairs(core.list()) do
+        core.delete(vim.fn.fnamemodify(p, ":t:r"))
+      end
+    end
+  end
+
   -- Leave nothing behind ------------------------------------------------------
   for _, p in ipairs(core.list()) do
     core.delete(vim.fn.fnamemodify(p, ":t:r"))

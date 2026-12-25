@@ -126,6 +126,8 @@ return {
       -- "auto": kit (ui.nvim's promptless list+preview -- no picker plugin
       -- needed), then snacks, then telescope, then fzf-lua, then the
       -- editable float. "edit" is the float itself; or name a picker.
+      -- The engine set in pickers.nvim plays no part here: this is a short
+      -- list in your own order, picked by its number, and needs no prompt.
       ui = "auto",
       pin_marker = "📌 pin", -- end-of-line flag on a default/pin in the float
       -- preview_keys: not set here on purpose (nil = the kit's own defaults:

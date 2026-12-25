@@ -120,9 +120,18 @@ function M.check()
 
   local snacks_ok = pcall(require, "snacks")
   local telescope_ok = pcall(require, "telescope")
-  if snacks_ok then
+  -- the backend the list opens: the first of its order that is installed
+  local backend
+  local has_picker, picker = pcall(require, "sessions.picker")
+  for _, name in ipairs(has_picker and picker.engines() or { "snacks", "telescope" }) do
+    if (name == "snacks" and snacks_ok) or (name == "telescope" and telescope_ok) then
+      backend = name
+      break
+    end
+  end
+  if backend == "snacks" then
     vim.health.ok("snacks.nvim found — :SessionLoad uses Snacks.picker")
-  elseif telescope_ok then
+  elseif backend == "telescope" then
     vim.health.ok("telescope.nvim found — :SessionLoad uses Telescope")
   else
     vim.health.info(
