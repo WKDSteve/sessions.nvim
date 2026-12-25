@@ -273,6 +273,46 @@ local function decode(text)
 end
 
 ---@internal
+---Whether every entry of a decoded list is one the reader takes. The others are dropped by the next write.
+---@param list table
+---@param valid fun(entry: any): boolean
+---@return boolean
+local function all_entries(list, valid)
+  for k, entry in pairs(list) do
+    if type(k) ~= "number" or not valid(entry) then
+      return false
+    end
+  end
+  return true
+end
+
+---@internal
+---@param p any
+---@return boolean
+local function is_path(p)
+  return type(p) == "string" and p ~= ""
+end
+
+---@internal
+---Whether `read_items` takes everything a decoded store holds.
+---@param data table
+---@return boolean
+local function is_store(data)
+  return type(data.items) == "table"
+    and all_entries(data.items, function(it)
+      return is_path(type(it) == "table" and it.path or it)
+    end)
+end
+
+---@internal
+---The same for `read_pins`: a list of paths.
+---@param data table
+---@return boolean
+local function is_pins(data)
+  return all_entries(data, is_path)
+end
+
+---@internal
 ---@return Sessions.Mark[]
 local function read_items()
   local data = decode(read_text(M.store_path()))
@@ -299,9 +339,9 @@ end
 
 ---@internal
 ---A store that does not decode reads as an empty list, and the next write would put that in its place: one comma
----too many in a file edited by hand, and the whole list was gone with the next mark. Such a file is copied beside
----itself first (`lib.nvim.fs.quarantine`, no earlier copy is overwritten); one that cannot be read or copied is not
----written over.
+---too many in a file edited by hand, and the whole list was gone with the next mark. The same goes for a single entry
+---the reader drops. Such a file is copied beside itself first (`lib.nvim.fs.quarantine`, no earlier copy is
+---overwritten); one that cannot be read or copied is not written over.
 ---@param path string
 ---@param is_ours fun(data: table): boolean
 ---@return boolean ok
@@ -321,29 +361,37 @@ local function keep_unreadable(path, is_ours)
   end
   local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
   if not found then
-    return false, "it does not decode, and lib.nvim.fs.quarantine is missing, update lib.nvim"
+    return false, "it is broken, and lib.nvim.fs.quarantine is missing, update lib.nvim"
   end
   local backup, ok, err = quarantine(path, text)
   if not ok then
-    return false, "it does not decode and could not be copied: " .. tostring(err)
+    return false, "it is broken and could not be copied: " .. tostring(err)
   end
-  notify().warn(("%s could not be read, kept as %s"):format(path, vim.fs.basename(backup)))
+  notify().warn(("%s was broken, kept as %s"):format(path, vim.fs.basename(backup)))
   return true
 end
 
 ---@internal
+---The refusals of writes nobody asked for that were told already.
+---@type table<string, true>
+local told = {}
+
+---@internal
 ---@param items Sessions.Mark[]
+---@param unasked boolean|nil  a write behind the user's back (cursor positions): say each refusal once
 ---@return boolean ok
-local function write_items(items)
+local function write_items(items, unasked)
   vim.fn.mkdir(store_dir(), "p")
-  local ok, err = keep_unreadable(M.store_path(), function(data)
-    return type(data.items) == "table"
-  end)
+  local ok, err = keep_unreadable(M.store_path(), is_store)
   if ok then
     ok, err = json.write(M.store_path(), { version = 1, scope = M.scope_key(), items = items })
   end
   if not ok then
-    notify().error("cannot write " .. M.store_path() .. ": " .. tostring(err))
+    local msg = "cannot write " .. M.store_path() .. ": " .. tostring(err)
+    if not (unasked and told[msg]) then
+      told[msg] = true
+      notify().error(msg)
+    end
   end
   return ok
 end
@@ -388,11 +436,19 @@ end
 -- ---------------------------------------------------------------- pins and defaults
 
 ---@internal
----@return string[]
+---@return string[] pins
+---@return string|nil err  there may be more pins than these: the file cannot be read, or not all of it is a list of paths
 local function read_pins()
-  local data = decode(read_text(M.pins_path()))
-  if type(data) ~= "table" then
+  local text = read_text(M.pins_path())
+  if not text then
+    return {}, unread[M.pins_path()]
+  end
+  if vim.trim(text) == "" then
     return {}
+  end
+  local data = decode(text)
+  if type(data) ~= "table" then
+    return {}, "it does not decode"
   end
   local out = {}
   for _, p in ipairs(data) do
@@ -400,7 +456,7 @@ local function read_pins()
       out[#out + 1] = p
     end
   end
-  return out
+  return out, not is_pins(data) and "not every entry is a path" or nil
 end
 
 ---@internal
@@ -428,10 +484,7 @@ end
 ---@return boolean
 local function write_pins(pins)
   vim.fn.mkdir(store_dir(), "p")
-  local ok, err = keep_unreadable(M.pins_path(), function(data)
-    -- a list of paths: `read_pins` takes nothing from an object
-    return next(data) == nil or data[1] ~= nil
-  end)
+  local ok, err = keep_unreadable(M.pins_path(), is_pins)
   if ok then
     ok, err = json.write(M.pins_path(), pins)
   end
@@ -448,7 +501,8 @@ end
 ---Every default path -- the config's `marks.defaults` in order, then the
 ---machine-local pins -- absolute and deduplicated. Paths that do not exist
 ---are kept here (so `is_pinned` still knows them) and skipped by `sync`.
----@return string[]
+---@return string[] paths
+---@return string|nil err  why pins may be missing from it
 function M.defaults()
   local out, seen = {}, {}
   local function push(p)
@@ -464,10 +518,11 @@ function M.defaults()
   for _, spec in ipairs(mcfg().defaults or {}) do
     push(M.resolve_spec(spec))
   end
-  for _, p in ipairs(read_pins()) do
+  local pins, err = read_pins()
+  for _, p in ipairs(pins) do
     push(stored_form(p))
   end
-  return out
+  return out, err
 end
 
 ---Identity set of every default and pin.
@@ -683,18 +738,26 @@ function M.defaults_sync()
 end
 
 ---Hard reset: the live list becomes exactly the defaults and pins, in that
----order. Cursor positions of entries that stay are kept.
----@return integer count
+---order. Cursor positions of entries that stay are kept. Refused while the pins
+---cannot all be read: the list would lose the marks of the missing ones.
+---@return integer|nil count  nil: nothing was changed
+---@return string|nil err
 function M.defaults_reset()
+  local defaults, err = M.defaults()
+  if err then
+    return nil, ("%s cannot be used, the list stays as it is: %s"):format(M.pins_path(), err)
+  end
   local old = read_items()
   local items = {}
-  for _, p in ipairs(M.defaults()) do
+  for _, p in ipairs(defaults) do
     if is_file(p) then
       local at = index_of(old, p)
       items[#items + 1] = { path = p, row = at and old[at].row or 1, col = at and old[at].col or 0 }
     end
   end
-  write_items(items)
+  if not write_items(items) then
+    return nil, "the list was not written"
+  end
   return #items
 end
 
@@ -750,7 +813,7 @@ function M.update_contexts(updates)
     end
   end
   if changed then
-    return write_items(items)
+    return write_items(items, true)
   end
   return false
 end

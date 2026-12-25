@@ -595,8 +595,12 @@ function M.enable()
         desc = "Rebuild the list from the defaults and pins, in that order",
         run = function()
           if marks_enabled() then
-            local count = require("sessions.marks").defaults_reset()
-            n().info(("marks: reset to %d default(s)"):format(count))
+            local count, err = require("sessions.marks").defaults_reset()
+            if count then
+              n().info(("marks: reset to %d default(s)"):format(count))
+            else
+              n().warn("marks defaults reset: " .. tostring(err))
+            end
           end
         end,
       },

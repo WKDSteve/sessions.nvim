@@ -224,4 +224,8 @@ side while you decide.
 `global.json` and `pins.json` can be edited by hand. One that is no valid JSON
 afterwards reads as an empty list; the next change copies it to
 `<name>.corrupt` first (then `.corrupt.2`, `.corrupt.3`, ... when that name is
-taken) and says so. One that cannot be read or copied is not written over.
+taken) and says so. The same goes for a file with a single entry that is no
+path: the other entries stay in the list. One that cannot be read or copied is
+not written over. `:Session marks defaults reset` changes nothing while
+`pins.json` cannot be read or holds anything but paths: the list would lose
+the marks of the pins it does not see.
