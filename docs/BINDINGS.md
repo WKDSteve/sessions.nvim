@@ -86,6 +86,8 @@ One command, `:Session <subcommand>` (built via
 | `:Session rename <old> <new>` | Rename a session |
 | `:Session list`            | List all saved sessions |
 | `:Session current`         | Print the active session name |
+| `:Session stale`           | List saved sessions whose recorded branch no longer exists |
+| `:Session delete-stale`    | Delete every stale session, after one confirm for the whole batch |
 | `:Session chip-toggle`     | Show/hide the corner chip on demand |
 | `:Session toggle-track [name]` | Toggle git `skip-worktree` on a session file, so named sessions can live in a config repo without being committed on machines where the paths don't exist |
 | `:Session save-tab [name]` | Save only the current tab's window layout, stored separately under `root/.tabs/` (see [Session Scoping](session-scoping.md)) |
