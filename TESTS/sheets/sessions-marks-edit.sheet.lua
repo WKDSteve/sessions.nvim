@@ -62,7 +62,7 @@ return {
       end)()]],
       note = "the pin marker on the pinned line",
     },
-    { keys = "ggdd", note = "delete a plain line: no question" },
+    { keys = "/plain.md<CR>dd", note = "delete a plain line: no question" },
     { keys = ":w<CR>" },
     { wait = [[not vim.tbl_contains(_G.names(), "plain.md")]], note = ":w, the list follows" },
     { keys = "q" },
