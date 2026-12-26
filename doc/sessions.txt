@@ -46,10 +46,9 @@ primitives (|:mksession| / |:source|). Key features:
 2. REQUIREMENTS                                         *sessions-requirements*
 
   - Neovim 0.11+
-  - lib.nvim — REQUIRED: the |:Session|/|:LastSession| commands are built on
-    lib.nvim.bindings.usercmd.composer. lib.nvim.notify, lib.nvim.bindings.keymap, and
-    lib.nvim.git stay soft-guarded (used when available, native fallback
-    otherwise).
+  - lib.nvim — REQUIRED (commands, file writes, paths). Only
+    lib.nvim.notify and lib.nvim.git are guarded and fall back;
+    lib.nvim.bindings.keymap has no fallback once `keymaps` is configured.
 
 ==============================================================================
 3. SETUP                                                    *sessions-setup*
@@ -62,12 +61,15 @@ With lazy.nvim (lazy-loaded on command use): >lua
   {
     "WKDSteve/sessions.nvim",
     dependencies = { "WKDSteve/lib.nvim" },
-    cmd = { "Session", "LastSession" },
+    cmd = { "Session", "LastSession", "SessionLoad" },
     opts = {},
   }
 <
 
-With lazy.nvim (loaded at VimEnter, recommended for autoload/autosave): >lua
+Until one of these commands has run, the plugin is not loaded: no autoload,
+no autosave and no `last` snapshot on exit.
+
+With lazy.nvim (loaded at VimEnter): >lua
   {
     "WKDSteve/sessions.nvim",
     dependencies = { "WKDSteve/lib.nvim" },
@@ -76,8 +78,8 @@ With lazy.nvim (loaded at VimEnter, recommended for autoload/autosave): >lua
   }
 <
 
-With lazy.nvim (eager, needed for `nvim +LastSession` / `nvim '+Session load'`
-command-line args): >lua
+With lazy.nvim (eager: autosave, autoload and the command-line forms work from
+the start): >lua
   {
     "WKDSteve/sessions.nvim",
     dependencies = { "WKDSteve/lib.nvim" },
@@ -86,11 +88,10 @@ command-line args): >lua
   }
 <
 
-Note: Command-line arguments like `nvim +LastSession` execute **before**
-lazy-loading triggers, so they require `lazy = false` in the plugin spec.
-For all other workflows, `event = "VimEnter"` or `cmd = { ... }` is
-preferred. lib.nvim is now a REQUIRED dependency (the |:Session| /
-|:LastSession| commands are built on lib.nvim.bindings.usercmd.composer).
+Note: Command-line arguments like `nvim +LastSession` run after your config
+and **before** VimEnter. lazy.nvim has created the stubs of a `cmd` spec by
+then, so they work; with `event = "VimEnter"` alone the command does not
+exist yet. lib.nvim is a REQUIRED dependency.
 
 ==============================================================================
 4. QUICK START                                         *sessions-quick-start*
@@ -101,10 +102,10 @@ Save a session (either via :Session save or autosave on exit): >vim
 <
 
 Restore the session: >bash
-  # Wherever you left off (project + branch aware) -- no quoting, own command
+  # Exactly where you quit, any project or branch -- own command, no quoting
   nvim +LastSession
 
-  # The same resolution, spelled as a :Session subcommand -- needs quoting
+  # The session of the project and branch you are in -- needs quoting
   nvim '+Session load'
 
   # Explicit session name -- needs quoting
@@ -117,8 +118,7 @@ lib.nvim.bindings.usercmd.composer. A bare Neovim CLI `+cmd` flag is a single sh
 word, so any invocation containing a space needs to be quoted as one shell
 argument. |:LastSession| is a plain, separate, single-word command
 specifically so the single most common case (restore wherever you left
-off) never needs quoting -- it resolves exactly like a bare
-|:Session-load|, not a hardcoded name (see |sessions-naming|).
+off) never needs quoting -- see |:LastSession|.
 
 Common workflow — branch-aware sessions: >bash
   # Work on main branch (auto-named: myapp_main)
@@ -130,9 +130,9 @@ Common workflow — branch-aware sessions: >bash
   nvim '+Session load'         # loads myapp_feature-auth (different workspace)
 <
 
-**Important:** To use `nvim +LastSession` / `nvim '+Session load'`
-(command-line arguments), your plugin spec must have `lazy = false`. See
-|sessions-setup| for details.
+**Important:** For `nvim +LastSession` / `nvim '+Session load'` the command
+has to exist when Neovim runs `+cmd`: use `lazy = false`, or a `cmd = { ... }`
+trigger that lists it. See |sessions-setup|.
 
 ==============================================================================
 5. CONFIGURATION                                           *sessions-config*
@@ -172,7 +172,8 @@ Default values (pass to setup(opts)): >lua
     -- when written with `~` (:mksession stores such a path as `~/...`).
     root_remap = {},
 
-    -- Auto-load the contextual session when Neovim starts without file args.
+    -- Auto-load the contextual session when Neovim starts without arguments
+    -- (`nvim .` counts as one).
     -- Set to "ask" to show a floating y/n prompt before loading instead of
     -- loading silently.
     autoload = false,
@@ -252,6 +253,7 @@ Default values (pass to setup(opts)): >lua
       preview = { max_kb = 1536, max_lines = 4000 },
       select_key = false,          -- e.g. "<leader>%d"
       preview_key = false,         -- e.g. "<M-%d>"
+      -- both are bound only when `keymaps` is a table ({} is enough)
     },
 
     -- A corner indicator (needs ui.nvim's ui.kit); while shown it replaces
@@ -317,14 +319,16 @@ command.
 :Session toggle-track [name]                        *:Session-toggle-track*
     Toggle `git update-index --skip-worktree` on the named session file.
     Useful when |sessions-config| `root` lives inside a git-tracked config
-    directory: mark transient sessions as skip-worktree so they are not
-    committed, but keep permanent sessions tracked.
+    directory: git then ignores local changes to that file. It works only on
+    a file git already tracks; keep an untracked one out with `.gitignore`.
 
     If [name] is omitted, the currently active session (or `default_name`) is
     used. The `root` directory must be inside a git repository.
 
 :Session stale                                             *:Session-stale*
-    List saved sessions whose recorded branch no longer exists.
+    List saved sessions whose recorded branch no longer exists (a recorded
+    directory that is gone, or no longer in a repository, counts too; the
+    `last` snapshot and reftable repositories are never listed).
 
 :Session delete-stale                               *:Session-delete-stale*
     Delete every session |:Session-stale| lists, after one confirm.
@@ -342,7 +346,8 @@ command.
     Save the window-split structure only, under `root/layouts/`.
 
 :Session load-layout <name>                          *:Session-load-layout*
-    Restore a split structure onto the open buffers.
+    Rebuild a saved split structure in the current tab: its other windows are
+    closed, every pane shows the current buffer.
 
 :Session marks [menu [kind]]                               *:Session-marks*
     Open the mark list (needs `marks.enable = true`). Further subcommands:
@@ -411,10 +416,10 @@ require("sessions").load(name?)         -> ok, path_or_err, hidden, stale
 require("sessions").list()                              -> string[]
     Return absolute paths to all stored `.vim` session files.
 
-require("sessions").delete(name)                        -> ok, err
+require("sessions").delete(name)                -> ok, path_or_err
     Delete a session and its sidecars.
 
-require("sessions").rename(old, new)                    -> ok, err
+require("sessions").rename(old, new)            -> ok, path_or_err
     Rename a session and its sidecars.
 
 require("sessions").pick()
@@ -456,19 +461,21 @@ is derived from the current context:
   Not inside a git repo / no project marker found:
     Falls back toward `default_name`.
 
-Characters unsafe for filenames (slashes, spaces, etc.) are replaced with
-`-` or `_`. Example: `feature/login` → `feature-login`, `my project` →
+Every character other than ASCII letters, digits, `-` and `_` is replaced
+with `-`. Example: `feature/login` → `feature-login`, `my project` →
 `my-project`.
 
-The table above governs |:Session-save| with no [name], and |:Session-load|
-when a [name] *is* given. A bare |:Session-load| (no [name]) and autoload
-resolve in priority order instead:
+The table above governs |:Session-save| with no [name]; once a session was
+loaded or saved in this Neovim, a bare save targets that one instead (except
+the `last` snapshot). A bare |:Session-load| (no [name]) and autoload
+resolve in priority order:
 
   1. The auto-resolved name for the CURRENT project/branch (the table
      above) -- but only when that session's file already exists.
-  2. The remembered last-loaded/saved session: `.state.json` in `root`,
-     one pointer shared by every project -- wins only when (1) has nothing
-     to offer (naming is off, or this project has never been saved).
+  2. The remembered last-loaded/saved session (not the exit snapshot):
+     `.state.json` in `root`, one pointer shared by every project -- wins
+     only when (1) has nothing to offer (naming is off, or this project has
+     never been saved).
   3. `default_name`, if neither resolves to an existing file.
 
 (1) is checked first deliberately: preferring the remembered pointer
@@ -494,6 +501,11 @@ Example contents:
 The metadata is used by |:Session-list| to display timestamps and branches.
 You can read it programmatically via require("sessions").metadata(name).
 
+Further sidecars, each only when there is something to record:
+`.{name}.bufs.json` (buffer order), `.{name}.pins.json`, `.{name}.tree.json`
+and `.{name}.logviews.json`. All of them, like `.{name}.json`, are moved by
+|:Session-rename| and removed by |:Session-delete|.
+
 ==============================================================================
 11. GIT INTEGRATION                                          *sessions-git*
 
@@ -509,8 +521,9 @@ on one machine.
 
   2. Commit your named sessions normally.
 
-  3. Run `:Session toggle-track last` to mark `last.vim` as skip-worktree.
-     The file stays on disk but git ignores local changes to it.
+  3. If `last.vim` is tracked, run `:Session toggle-track last` to mark it as
+     skip-worktree: the file stays on disk but git ignores local changes.
+     git cannot set the flag on an untracked file; use `.gitignore` then.
 
   4. On a different machine, run `:Session toggle-track last` again to start
      tracking it there too if you want.
