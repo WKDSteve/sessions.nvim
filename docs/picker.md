@@ -15,7 +15,8 @@ Or from Lua: `require("sessions").pick()`.
 
 - The currently active session is marked with `*` in the list.
 - The preview pane shows the buffer list, save timestamp, branch, and cwd
-  from the session's [metadata](metadata.md) (blank if `metadata = false`).
+  from the session's [metadata](metadata.md) (without it, only the name and a
+  "no metadata recorded" note).
 - `<CR>` loads the selected session.
 - `<C-d>` deletes the selection — multi-select first (`<Tab>` in
   Telescope; check your Snacks.picker multi-select mapping) to delete

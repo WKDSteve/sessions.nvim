@@ -22,9 +22,9 @@ or `:Session save` in it makes it the workspace, and the exit saves it again.
 
 ## `nvim +LastSession` vs. `nvim '+Session load'`
 
-Both need `lazy = false` (or another eager-load trigger active at startup)
-in the plugin spec, or the CLI `+cmd` flag fires before the plugin is even
-loaded and does nothing. They answer different questions:
+Both need the command to exist when `+cmd` runs: `lazy = false` in the plugin
+spec, or lazy.nvim's `cmd` trigger listing it (an `event = "VimEnter"` spec
+alone is too late). They answer different questions:
 
 - `+LastSession` — "put me back exactly where I quit": loads `last`, the
   snapshot every exit rewrites, whatever project or branch that was.
@@ -54,7 +54,7 @@ actually gets you branch-switching behavior is manual:
 ```vim
 :Session save          " snapshot current branch's workspace before switching
 :!git checkout other-branch
-:Session load           " auto-resolves to other-branch's own session
+:Session load           " auto-resolves to other-branch's own session, if it has one
 ```
 
 Skipping the first `:Session save` before switching is worse than it looks
@@ -70,8 +70,8 @@ destructive to the target branch's session, not just uninformative.)
 
 ## Metadata `branch` only populates when you opted into git
 
-`docs/metadata.md`'s `branch` field, and the `:SessionLoad` preview / picker
-`*` marker that lean on it, stay empty unless `branch_aware` or
+`docs/metadata.md`'s `branch` field, and the `:SessionLoad` preview line that
+leans on it, stay empty unless `branch_aware` or
 `project_aware` is enabled — `sessions.git` is lazy-loaded and never shells
 out to `git` otherwise. If you disabled both because you don't want the
 auto-naming behavior but still want branch info in `:Session list`/the
@@ -86,7 +86,7 @@ buffer paths cwd-relative) — it only needs the *loading* machine to `cd`
 into the right project directory first. `root_remap` is for paths that
 stay absolute regardless (outside `cwd`, or `relative_paths` left off) and
 needs the exact old-root → new-root prefix spelled out per machine pair.
-The trap: `root_remap` rewrites on an in-memory copy every load, so it's
+The trap: `root_remap` rewrites a temporary copy on every load, so it's
 safe to keep entries for machines you're not currently on — but
 `relative_paths`' rewrite happens once, at *save* time, into the stored
 `.vim` file itself. A session saved with `relative_paths = false` and later
@@ -95,17 +95,18 @@ sessions saved after the config change get the placeholder treatment.
 
 ## `:Session toggle-track` is a one-time setup step, not a per-save action
 
-Run `:Session toggle-track <name>` once per session you want synced via a
-dotfiles/config repo (`root` pointed at a path inside that repo) — it
-flips git's `skip-worktree` bit and stays flipped across every future save
-of that session file. The trap: forgetting to toggle whatever autosave
-writes to (`"last.vim"` with a fixed `autosave_name`; the current
-branch/project's own file with the default `autosave_name = true`) *off*
-of tracking — or never toggling it on in the first place — means a
-machine-local autosave session gets committed and immediately breaks on
-every other machine's absolute paths (unless `relative_paths` is also on).
-Named, deliberately-saved sessions are what this feature is for; an
-autosave session almost never is.
+With `root` pointed inside a dotfiles/config repo, run
+`:Session toggle-track <name>` once for each tracked session file whose local
+changes git should **not** pick up — it flips git's `skip-worktree` bit, which
+stays flipped across every later save of that file. It works only on files git
+already tracks; keep an untracked one out with `.gitignore`. Sessions you want
+synced stay untoggled. The trap: leaving whatever autosave writes to
+(`"last.vim"` with a fixed `autosave_name`; the current branch/project's own
+file with the default `autosave_name = true`) tracked and untoggled means a
+machine-local session gets committed and immediately breaks on every other
+machine's absolute paths (unless `relative_paths` is also on). Named,
+deliberately-saved sessions are what you sync; an autosave session almost never
+is.
 
 ## Every mappable subcommand has a keymap option now — including the ones you had to type
 

@@ -20,10 +20,10 @@ more. How to use the command is in [commands.md](commands.md).
 | **Current session** | The one this Neovim last saved or loaded; a bare `:Session save` goes to it. | [commands.md](commands.md) |
 | **Last-loaded session** | The remembered name a bare `:Session load` falls back to when the project has no session of its own. | [FEATURES.md](FEATURES.md#remembered-last-loaded-session) |
 | **`last` snapshot** (`:LastSession`) | Written on every exit with a real file open (`save_last`): the editor as you quit it, from any project. | [FEATURES.md](FEATURES.md#lastsession) |
-| **Autosave, autoload** | Saving on exit (on by default) and loading on a start without file arguments (off by default). | [FEATURES.md](FEATURES.md#autoload--autosave) |
+| **Autosave, autoload** | Saving on exit (on by default) and loading on a start without arguments (off by default). | [FEATURES.md](FEATURES.md#autoload--autosave) |
 | **Stale session** | A session whose recorded git branch no longer exists. | [commands.md](commands.md#stale-sessions) |
 | **Tab session** | Only the windows of the current tab page (`save-tab`), stored apart from full sessions. | [session-scoping.md](session-scoping.md#tab-scoped-sessions) |
-| **Window-layout snapshot** | Only the split structure (`save-layout`), no files; applied to the buffers that are open. | [session-scoping.md](session-scoping.md#window-layout-snapshots) |
+| **Window-layout snapshot** | Only the split structure (`save-layout`), no files; rebuilt in the current tab, every pane showing the current buffer. | [session-scoping.md](session-scoping.md#window-layout-snapshots) |
 
 ## Saving and moving
 

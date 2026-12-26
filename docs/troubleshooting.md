@@ -26,9 +26,8 @@ If the order still resets:
 - The sidecar lives next to the `.vim` file (`root/.<name>.bufs.json`). If
   you sync sessions between machines, sync the dotfiles too.
 - It only acts on tabpages that have a `vim.t.bufs` when the session
-  finishes sourcing. If your tabline plugin builds that list lazily on a
-  later event, the reorder may need a `:redrawtabline` (or just a buffer
-  switch) to show.
+  finishes sourcing. If your tabline plugin builds that list only on a later
+  event, the saved order is not applied to that tab.
 
 ## A buffer shows up blank in the tabline after loading a session
 
@@ -58,8 +57,9 @@ that this is the session now) or the load of another session ends that.
 ## "could not write the ... sidecar" after a save
 
 Next to each session file sessions.nvim keeps hidden sidecars:
-`.<name>.json` (metadata), `.<name>.bufs.json` (tabline buffer order) and
-`.<name>.pins.json` (pinned buffers). The session file itself is written
+`.<name>.json` (metadata), `.<name>.bufs.json` (tabline buffer order),
+`.<name>.pins.json` (pinned buffers), `.<name>.tree.json` (file tree) and
+`.<name>.logviews.json` (casedesk reading copies). The session file itself is written
 first, so the save still succeeds when a sidecar cannot be written, but the
 metadata, order or pins of that save are lost. Earlier this happened
 silently; now each failed sidecar is reported as a warning naming the file

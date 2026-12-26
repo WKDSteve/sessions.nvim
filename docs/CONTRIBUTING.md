@@ -32,16 +32,16 @@ of mistake this plugin exists to prevent.
 - **Never lose a buffer.** Modified buffers are *hidden* before a load, not
   discarded — that is why the session's own `only` / `tabonly` does not trigger
   E445. Any new path that touches windows or buffers has to preserve that.
-- **Deletion is explicit.** `delete` and `rename` act on a named session and
-  say what they removed, including the metadata and buffer-order sidecars. No
+- **Deletion is explicit.** `delete` and `rename` act on a named session,
+  including its sidecars, and say which session. No
   operation cleans up "stale" sessions on its own.
 - **A sidecar is optional by construction.** The metadata `.json` and the
   buffer-order file add information the session format cannot carry, and a
   session with neither must still load. A reader that assumes a sidecar exists
   is a bug.
-- **`lib.nvim` submodules stay soft.** The command layer needs lib.nvim, but
-  `lib.nvim.notify`, `lib.nvim.bindings.keymap` and `lib.nvim.git` are guarded
-  and fall back. Keep new uses in that shape.
+- **lib.nvim is a hard dependency** (commands, file writes, paths). Only
+  `lib.nvim.notify` and `lib.nvim.git` are guarded and fall back;
+  `lib.nvim.bindings.keymap` has no fallback once `keymaps` is configured.
 - **Keymaps are off by default.** The plugin registers commands and
   autocommands; keys are opt-in, and [`BINDINGS.md`](BINDINGS.md) is where a
   user finds out what to switch on.
@@ -57,14 +57,14 @@ of mistake this plugin exists to prevent.
 | --- | --- |
 | `lua/sessions/core.lua` | Save, load, the active-session state and the dirty flag |
 | `lua/sessions/state.lua` | What survives across restarts, including the remembered last session |
-| `lua/sessions/git.lua` | Branch resolution, and `toggle-track`'s `skip-worktree` handling |
+| `lua/sessions/git.lua` | Branch and project-root resolution, the automatic name |
 | `lua/sessions/meta.lua` | The `.{name}.json` sidecar |
 | `lua/sessions/buforder.lua` | The `vim.t.bufs` ordering sidecar `:mksession` cannot carry |
 | `lua/sessions/portable.lua` | `relative_paths` and `root_remap` |
-| `lua/sessions/layout.lua` | Tab-scoped sessions and layout-only snapshots |
+| `lua/sessions/layout.lua` | Layout-only snapshots (tab sessions are in `core.lua`) |
 | `lua/sessions/picker.lua` | `:SessionLoad`, over snacks.picker or telescope |
 | `lua/sessions/statusline.lua` | The ready-made component |
-| `lua/sessions/bindings/` | `usercmds/`, `keymaps/`, `autocmds/` — the last of which is what marks a session dirty |
+| `lua/sessions/bindings/` | `usercmds/` (also `toggle-track`'s `skip-worktree` handling), `keymaps/`, `autocmds/` — the last of which is what marks a session dirty |
 | `lua/sessions/config/` | `DEFAULTS.lua` and validation |
 | `doc/`, `docs/` | The vimdoc, and everything the README links to |
 | `TESTS/` | The spec suite |
@@ -90,8 +90,8 @@ of mistake this plugin exists to prevent.
 resolution and the sanitizer, git/project detection, the config merge, the
 state pointer, the metadata and buffer-order sidecars, portability, layouts,
 core's save/load/delete/rename surface, the picker, `:checkhealth`, and the
-whole bindings layer (commands, autocmds, keymaps, `setup()`). It spawns no
-process and makes no network call; [`TESTS/README.md`](../TESTS/README.md) has
+whole bindings layer (commands, autocmds, keymaps, `setup()`). It makes no
+network call, and the only real process is `git` on fixtures; [`TESTS/README.md`](../TESTS/README.md) has
 the seams that guarantee that, and what is deliberately left out.
 
 ```

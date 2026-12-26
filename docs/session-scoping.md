@@ -35,11 +35,11 @@ files or buffers are open.
 :Session load-layout three-pane
 ```
 
-`:Session load-layout <name>` reconstructs that split structure against
-whatever buffer(s) are currently open in the tab, the way a manual
-`:vsplit`/`:split` would. Useful for reapplying a favorite pane
-arrangement (e.g. "editor + two terminals") to a fresh file, independent
-of any specific session.
+`:Session load-layout <name>` rebuilds that split structure in the current
+tab: the other windows of the tab are closed first (`:only`), and every new
+pane shows the buffer of the current window, the way a manual
+`:vsplit`/`:split` would. Useful for reapplying a favorite pane arrangement
+to a fresh file, independent of any specific session.
 
 Stored as JSON under `root/layouts/`, separate from both full sessions and
 tab sessions.

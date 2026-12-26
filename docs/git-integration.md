@@ -17,3 +17,7 @@ require("sessions").setup({
 
 Run `:Session toggle-track last` once to mark `last.vim` as skip-worktree.
 The file stays on disk, but git ignores changes to it. Run again to un-skip.
+
+git can only set this flag on a file it already tracks; for one that was never
+added the command reports `git command failed`. Keep such a file out with
+`.gitignore` instead.

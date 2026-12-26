@@ -58,7 +58,7 @@ A new root may hold an environment variable (`["/srv/projects"] = "$REPOS"`);
 it is put in once, when the session is loaded. An old root is plain text: a
 folder that is really called `$NAME` is written as it is.
 
-Rewriting happens on an in-memory temp copy sourced instead of the
+Rewriting happens on a temporary copy that is sourced instead of the
 original file — the stored session stays untouched, so it keeps working
 for every machine in your `root_remap` set, not just the last one that
 loaded it.

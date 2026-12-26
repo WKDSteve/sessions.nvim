@@ -21,7 +21,7 @@ standalone `:LastSession` convenience command.
 | `:Session save-tab [name]` | Save only the current tab's window layout (stored separately from full sessions) |
 | `:Session load-tab <name>` | Load a tab session into a new tab, leaving other tabs untouched |
 | `:Session save-layout <name>` | Save the current window-split structure only (no buffers/files) |
-| `:Session load-layout <name>` | Restore a window-split layout onto whatever buffers are currently open |
+| `:Session load-layout <name>` | Rebuild a saved window-split layout in the current tab (its other windows are closed; every pane shows the current window's buffer) |
 | `:LastSession` | Load the `last` snapshot every exit writes (`save_last`) — the editor exactly as you quit it, any project/branch, no manual save needed; unquoted-CLI-friendly (`nvim +LastSession`). Falls back to a bare `:Session load` while no `last` exists yet |
 | `:SessionLoad` | Open a session picker with live preview (Snacks.picker or Telescope) — see [Picker Integration](picker.md) |
 | `:Session marks …` | The mark list — an ordered set of files jumped to by number, with pins and defaults; `add`, `remove`, `pin`, `unpin`, `defaults sync\|reset`, `select <n>`, `preview <n>`, `menu [kind]`, `list`, `debug`, `import-harpoon`. Off unless `marks.enable = true`; see [Marks](marks.md) |
@@ -38,10 +38,10 @@ ever tells you which ones are still good.
 the repository at its recorded `cwd` and lists the ones that no longer
 resolve — read-only, same shape as `:Session list`. A session with no
 recorded branch (a custom name, or saved with both `*_aware` options off)
-is never a candidate; there is nothing to re-check it against. Nor is a
-session whose lookup itself can't be answered either way (the directory
-and its repo both check out, but the branch listing itself failed) —
-ambiguous is deliberately never treated as confirmed-stale.
+is never a candidate; there is nothing to re-check it against. Neither is
+the `last` exit snapshot, nor a session whose repository uses the reftable
+ref format (only git can list its branches there). A recorded directory
+that is gone, or no longer in a repository, counts as stale.
 
 `:Session delete-stale` runs the same check and deletes what it finds,
 after **one** confirm for the whole batch (not once per session). Nothing

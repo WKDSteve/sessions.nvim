@@ -7,7 +7,7 @@
 | `:LastSession` | Wherever you left off — every exit writes a `last` snapshot, no manual save needed |
 | `:SessionLoad` | The picker: live preview, multi-select delete |
 | `:Session save-tab` / `load-tab` | Just the current tab's windows, independent of the rest |
-| `:Session save-layout` / `load-layout` | Reapply a split arrangement to whatever is open, without touching buffers |
+| `:Session save-layout` / `load-layout` | Save a split arrangement and rebuild it in the current tab, without loading files (each pane shows the current buffer) |
 | `:Session toggle-track` | Flip `git skip-worktree` on a session file, for syncing named sessions |
 | `:Session marks …` | Opt-in (`marks.enable = true`): a numbered list of files to jump to, with pins, defaults and an editable float — see [marks.md](marks.md) |
 
