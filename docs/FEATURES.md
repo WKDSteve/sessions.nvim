@@ -11,7 +11,7 @@ function of where you are.
 | **Lifecycle** | `save`, `load`, `delete` and `rename`, the last two missing from most session plugins, plus autosave on exit and an `autoload = "ask"` prompt on start |
 | **Clean saves** | Blacklisted buffer types, filetypes and path prefixes are wiped before `:mksession` — no quickfix noise, no temp files in tomorrow's session. Only buffers the session file would record are touched: listed ones (loaded or not — a never-visited `badd` entry has its filetype inferred from the file name), or ones a split window shows; a plugin's floating scratch buffer (a toast, a HUD) is left alone |
 | **Portability** | `relative_paths` re-anchors a session wherever it is loaded, and `root_remap` translates absolute prefixes across machines and operating systems |
-| **Scoping** | `save-tab` / `load-tab` for one tab's windows, and `save-layout` / `load-layout` to reapply a split arrangement to whatever is already open |
+| **Scoping** | `save-tab` / `load-tab` for one tab's windows, and `save-layout` / `load-layout` to rebuild a split arrangement in the current tab |
 | **Metadata** | A companion `.json` recording the save timestamp, branch and buffer list, for a picker or a statusline to read without sourcing anything |
 | **Sync** | `:Session toggle-track` flips `git skip-worktree` on a session file, so named sessions travel through your config repo without committing transient state |
 
@@ -67,7 +67,8 @@ Blacklisted buffer types (`quickfix`, `nofile`, `prompt`), filetypes
 (`gitcommit`, `gitrebase`), and path prefixes (`/tmp/` and `/private/tmp/`,
 on Windows `%TEMP%` instead) are wiped from the buffer list before
 `:mksession` runs, so a saved session doesn't reload quickfix noise or
-scratch/temp buffers. A listed buffer is wiped whether or not it is loaded:
+scratch/temp buffers (a file with unsaved changes stays and is recorded,
+except in the save of an exit). A listed buffer is wiped whether or not it is loaded:
 the `badd` entries a session load leaves unvisited are still recorded by
 the next save, so a path blacklisted after the fact drops out on that save
 rather than being carried along. Only what the session file would record
@@ -91,9 +92,9 @@ session is never written pointing at a file that is already gone, and
 again right after `:source` on load, so a session that outlived a
 since-deleted file does not resurrect it as a blank `[New]` buffer sitting
 in the layout under its old name. A modified buffer is left alone even
-when its file is missing, so unsaved content is never thrown away. Every
-call that can trigger a wipe (`save`, `save_tab`, `load`, `load_tab`,
-autoload) reports the paths it dropped as an extra return value, surfaced
+when its file is missing, so unsaved content is never thrown away. `save`,
+`load`, `load_tab` and autoload report the paths they dropped (`save_tab`
+drops them without saying) as an extra return value, surfaced
 by the usercmds/autoload notify calls as `dropped (file no longer
 exists): ...`.
 
@@ -127,7 +128,7 @@ Modified buffers are hidden rather than discarded before loading a new
 session, so the session file's internal `only`/`tabonly` commands never hit
 Neovim's `E445: Other window contains changes` error.
 
-- **Module:** `lua/sessions/init.lua`
+- **Module:** `lua/sessions/core.lua`
 
 ## Metadata companion file
 
@@ -278,9 +279,9 @@ written, never per line. Without `marks.enable` there are no pins and no signs.
 ## Autoload / autosave
 
 Opt-in (`autoload` is `false` by default): a plain `nvim` start restores
-nothing, in any directory. Only `nvim +LastSession` and `:Session load last`
-(or a name) bring a session back. With `autoload = true` (or `"ask"`) a
-start without file args loads the contextual session instead; it saves on
+nothing, in any directory. A session comes back only when you ask
+(`:LastSession`, `:Session load`, `:SessionLoad`). With `autoload = true` (or
+`"ask"`) a start without arguments loads the contextual session instead; it saves on
 `VimLeavePre` either way. Autosave's target follows
 `opts.autosave_name`: `true` (the default) auto-resolves branch/project-
 aware just like a bare `:Session save`, so leaving one project doesn't
@@ -303,8 +304,8 @@ saved that session in it. Without one yet, it is written; `nvim .` and a bare
 
 ## Remembered last-loaded session
 
-The name most recently passed to a successful `:Session load <name>` or
-resolved by a successful `:Session save`/autosave is persisted in
+The name of the session most recently loaded or saved (with or without a
+name, autosave included) is persisted in
 `root/.state.json`, surviving restarts. A bare `:Session load` (no name)
 and autoload check this only *after* the current project's own
 auto-resolved session (see docs/configuration.md's "Session Naming"): the
@@ -332,7 +333,7 @@ without the machine-local `last.vim` being committed too.
 `relative_paths` rewrites the save-time `cwd` in the `.vim` file to a
 portable placeholder, re-anchored to whatever `cwd` is at load time.
 `root_remap` applies old-root → new-root path-prefix substitutions on load
-only, on an in-memory copy — the stored session file is never mutated by
+only, on a temporary copy — the stored session file is never mutated by
 loading, so it keeps working across every machine in the remap set.
 
 - **Config:** `opts.relative_paths` (default `false`), `opts.root_remap`
@@ -352,15 +353,15 @@ tab.
 
 Captures just the split structure (row/column arrangement, window sizes)
 of the current tab, not which buffers are open — for reapplying a favorite
-pane layout to whatever files happen to be open. Stored as JSON under
-`root/layouts/`.
+pane layout. Loading closes the tab's other windows, and every pane shows the
+current window's buffer. Stored as JSON under `root/layouts/`.
 
 - **Usercmds:** `:Session save-layout <name>`, `:Session load-layout <name>`
 
 ## Marks
 
 An ordered list of files jumped to by number — `:Session marks select 3`,
-or `<leader>3` once `marks.select_key` is set — with the cursor position
+or `<leader>3` once `marks.select_key` is set (and `keymaps` is a table) — with the cursor position
 remembered per file. Three kinds of entry: marks (the live list), defaults
 (`marks.defaults` in the config, `$REPOS_DIR`/`$HOME`/`$NVIM_HOME`-relative
 so one config serves every machine) and pins (runtime defaults, stored on

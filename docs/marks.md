@@ -55,8 +55,9 @@ marks = {
 `marks.scope = "global"` (default): one list, one store
 (`root/marks/global.json`), wherever Neovim runs.
 
-`marks.scope = "project"`: one list per project root — the same detection
-sessions use — and per branch when `branch_aware` is on. The store is
+`marks.scope = "project"`: one list per project root — the nearest `.git`
+above the working directory, else that directory (`project_markers` are not
+used here) — and per branch when `branch_aware` is on. The store is
 `root/marks/<project>-<hash>[-<branch>].json`. Pins are shared across scopes
 either way; they are a property of the machine, not of a project.
 
@@ -70,8 +71,8 @@ either way; they are a property of the machine, not of a project.
 | `:Session marks remove [path]` | Drop from the list |
 | `:Session marks pin [path] [--front]` | Pin, and add if not listed |
 | `:Session marks unpin [path]` | Stop treating it as a default; the list entry stays |
-| `:Session marks defaults sync` | Append every default and pin that is missing |
-| `:Session marks defaults reset` | The list becomes exactly the defaults and pins, in that order |
+| `:Session marks defaults sync` | Append every default and pin that is missing (files that exist) |
+| `:Session marks defaults reset` | The list becomes exactly the defaults and pins whose file exists, in that order |
 | `:Session marks select <n>` | Jump to entry `n`, cursor where it was |
 | `:Session marks preview <n>` | Read-only float of entry `n`; `q` closes |
 | `:Session marks list` | Print the list |
@@ -184,14 +185,18 @@ like the rest:
 | `marks_sync` | `:Session marks defaults sync` |
 | `marks_debug` | `:Session marks debug` |
 
-The numbered jumps are templates with one `%d`, expanded for 1 to 9:
+The numbered jumps are templates with one `%d`, expanded for 1 to 9. They are
+bound only when `keymaps` is a table; an empty one is enough:
 
 ```lua
-marks = {
-  enable = true,
-  select_key = "<leader>%d",   -- <leader>1 … <leader>9 jump
-  preview_key = "<M-%d>",      -- <M-1> … <M-9> preview
-},
+require("sessions").setup({
+  keymaps = {},                  -- needed for the two templates below
+  marks = {
+    enable = true,
+    select_key = "<leader>%d",   -- <leader>1 … <leader>9 jump
+    preview_key = "<M-%d>",      -- <M-1> … <M-9> preview
+  },
+})
 ```
 
 ## Cursor positions
@@ -211,6 +216,8 @@ setup uses — and takes its entries, in harpoon's order and with harpoon's
 cursor positions, before topping up with the defaults. Without one, the
 defaults alone are seeded. Either way this happens once: the marker file
 `root/marks/.seeded-<scope>` records it, and an emptied list stays empty.
+Seeding runs at `VimEnter`, for the scope of the directory Neovim started in,
+so the plugin has to be loaded by then.
 
 `:Session marks import-harpoon [bucket]` does the same on demand, merging
 harpoon's entries ahead of whatever is already listed. The bucket argument is

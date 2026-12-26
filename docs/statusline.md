@@ -51,8 +51,9 @@ deleted, a window or tab opened or closed, since the session was last written.
 
 Structural autocommands registered in `sessions.bindings.autocmds` set the flag
 through `sessions.core.mark_dirty()`, and it is cleared on the next save or
-load. So the marker answers one question: would exiting right now lose part of
-this layout?
+load. So the marker answers one question: has the layout changed since the session
+was written? Those autocommands exist only with `autosave` on: with
+`autosave = false` the marker never appears.
 
 There is deliberately no timer and no polling. The flag changes when the
 structure changes, and a statusline redraw only reads a boolean.
@@ -63,10 +64,11 @@ structure changes, and a statusline redraw only reads a boolean.
 potentially many times a second while you type or move the cursor.
 
 The merged options table is memoized per distinct `opts` table rather than
-being rebuilt on every call. lualine and heirline pass the same table reference
-each redraw, so the merge happens once. The cache is weak-keyed, so an entry
+being rebuilt on every call: pass the same table on every redraw (keep it in a
+local) and the merge happens once. The cache is weak-keyed, so an entry
 disappears as soon as the caller's own table is collected — passing a fresh
-table literal on every redraw still works, it just gives up the memoization.
+table literal on every redraw, as the heirline example above does, still works,
+it just gives up the memoization.
 
 Everything else the component does is two table lookups: the current session
 name and the dirty flag, both already in memory.
@@ -80,8 +82,9 @@ seconds later.
 
 `chip` adds a third option, **on by default**: a small editor-corner
 indicator (built on [ui.kit](https://github.com/WKDSteve/ui.nvim)'s
-`ui.kit.chip`) showing the exact same text as `component()`. It appears at
-startup and on every save/load/autoload, then auto-hides itself again after
+`ui.kit.chip`). By default it shows folder and branch (see "Chip text" below;
+`text = "classic_text"` shows the same text as `component()`). It appears at
+startup, on `:Session save` / `load`, `:LastSession` and autoload, then auto-hides itself again after
 `cfg.chip.timeout_ms` (3
 seconds by default) — a brief status flash, like a toast, rather than a
 standing indicator. Set `timeout_ms = false` to go back to always-on instead.
@@ -138,7 +141,7 @@ not `component()`. Two named presets, plus full custom control:
 - `"classic_text"` — today's exact one-line output: delegates straight to
   `component()` above, verbatim. Pick this to keep the old look.
 - `"modern"` (**the default**) — one icon-prefixed line per part that
-  actually resolves *live* (`sessions.git.project_root()`/`current_branch()`
+  actually resolves *live* (`sessions.git.project_root()`/`current_branch_no_spawn()`
   — never a parse of the resolved session *name* back apart, which is
   ambiguous: a name like `nvim-config_claude-some-branch` has underscores on
   both sides of the real split, so there is no reliable way to
@@ -149,8 +152,8 @@ not `component()`. Two named presets, plus full custom control:
   ```
   Only a part that actually resolves gets a line — `branch_aware = false`
   (or a detached HEAD) means just the folder line, not an icon next to
-  nothing. When **neither** resolves at all (both `*_aware` off, or the
-  session has a custom name unrelated to the live folder/branch),
+  nothing. When **neither** resolves at all (both `*_aware` off, or outside
+  any project and repository),
   `"modern"` falls back to `"classic_text"`'s output instead.
 
 ```lua

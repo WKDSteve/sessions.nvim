@@ -3,15 +3,16 @@
 ## Save a session
 ```bash
 nvim my-file.lua          # work on files...
-# :Session save           # inside Neovim, or just exit and let autosave do it
+# :Session save           # inside Neovim; or just exit: autosave writes the session if the
+#                         # project has none yet (see the workflow example below)
 ```
 
 ## Restore the session
 ```bash
-# Wherever you left off (project + branch aware) — no quoting, own command:
+# Exactly where you quit, any project or branch — no quoting, own command:
 nvim +LastSession
 
-# The same resolution, spelled as a :Session subcommand — needs quoting:
+# The session of the project and branch you are in — needs quoting:
 nvim '+Session load'
 
 # Explicit session name — needs quoting:
@@ -61,4 +62,5 @@ nvim '+Session load'        # loads "myapp_feature-auth"
 ```
 
 **Requirements for `nvim +LastSession` / `nvim '+Session load ...'`:**
-Must use `lazy = false` in your plugin spec (see [Installation](installation.md)).
+the command has to exist when Neovim runs `+cmd`: use `lazy = false` in your plugin spec, or
+lazy.nvim's `cmd = { ... }` trigger with that command listed (see [Installation](installation.md)).

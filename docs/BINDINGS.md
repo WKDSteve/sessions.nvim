@@ -34,7 +34,8 @@ shows up in which-key (if installed) and `:map` without further work. A
 The numbered mark jumps are not `keymaps` entries but templates in the
 `marks` block — `select_key = "<leader>%d"` binds `<leader>1`…`<leader>9` to
 `:Session marks select N`, `preview_key = "<M-%d>"` binds `<M-1>`…`<M-9>` to
-`:Session marks preview N`. See [marks.md](marks.md#keymaps).
+`:Session marks preview N`. Both are bound only when `keymaps` is a table
+(`keymaps = {}` is enough). See [marks.md](marks.md#keymaps).
 
 The `kit` marks menu has buffer-local keys of its own (not `keymaps` entries,
 and not global): `<C-f>`/`<C-p>` (or `<PageDown>`/`<PageUp>`) scroll the preview,
@@ -93,7 +94,7 @@ One command, `:Session <subcommand>` (built via
 | `:Session save-tab [name]` | Save only the current tab's window layout, stored separately under `root/.tabs/` (see [Session Scoping](session-scoping.md)) |
 | `:Session load-tab <name>` | Load a tab session into a new tab, leaving other tabs untouched |
 | `:Session save-layout <name>` | Save the current window-split structure only, no buffers/files |
-| `:Session load-layout <name>` | Restore a window-split layout onto whatever buffers are currently open |
+| `:Session load-layout <name>` | Rebuild a saved window-split layout in the current tab; every pane shows the current buffer |
 | `:LastSession`             | Load the session named "last" (`default_name`) — the snapshot every exit writes (`save_last`), so `nvim +LastSession` works without CLI-arg quoting; with no `last` yet it resolves like a bare `:Session load` |
 | `:SessionLoad`             | Open a session picker with live preview (Snacks.picker or Telescope) — see [Picker Integration](picker.md) |
 | `:Session marks [menu [kind]]` | The mark list in a picker or the editable float — see [Marks](marks.md) |

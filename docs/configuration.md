@@ -35,7 +35,7 @@ require("sessions").setup({
   -- A key below the home directory of another machine only matches when written with `~`.
   root_remap = {},
 
-  -- Auto-load the contextual session when Neovim starts without file args.
+  -- Auto-load the contextual session when Neovim starts without arguments (`nvim .` counts as one).
   -- Set to "ask" to show a floating y/n prompt before loading instead of
   -- loading silently.
   autoload = false,
@@ -162,12 +162,13 @@ require("sessions").setup({
                                    --   <C-f>/<C-p> scroll it, <Tab> hops in, <CR> there opens at the cursor line (marks.md)
     },
     preview = { max_kb = 1536, max_lines = 4000 },
-    select_key = false,            -- e.g. "<leader>%d": <leader>1..9 jump to entry N
+    select_key = false,            -- e.g. "<leader>%d": <leader>1..9 jump to entry N (both templates are
+                                   --   bound only when `keymaps` is a table; `keymaps = {}` is enough)
     preview_key = false,           -- e.g. "<M-%d>":     <M-1>..9 preview entry N
   },
 
-  -- An editor-corner indicator (ui.kit.chip) mirroring the same text as
-  -- sessions.statusline.component(). On by default; soft dependency on
+  -- An editor-corner indicator (ui.kit.chip); its text is set by `text` below (by default folder and
+  -- branch, not the statusline component). On by default; soft dependency on
   -- ui.kit -- does nothing when it isn't installed, so this default is a
   -- no-op without it. While it is actually shown, it REPLACES the notify
   -- above instead of showing alongside it -- only one session-status
@@ -199,7 +200,7 @@ dropped and reported with a did-you-mean hint when one is close enough; a
 value of the wrong shape (e.g. `project_markers = "x"` instead of a list, or
 `blacklist = "x"` instead of a table) is dropped so the built-in default
 takes effect instead of the option silently vanishing or crashing a module
-downstream. Every issue found is listed by `:checkhealth sessions`.
+downstream. Single values (strings, numbers, booleans) are not type-checked. Every issue found is listed by `:checkhealth sessions`.
 
 ## Session Naming
 
@@ -212,7 +213,7 @@ When no explicit name is given, the name is resolved from context:
 | false | true | `feature-login` |
 | false | false | `last` (default_name) |
 
-Unsafe filename characters (`/`, `\`, spaces) are replaced with `-` or `_`.
+Every character other than ASCII letters, digits, `-` and `_` is replaced with `-`.
 `feature/login` → `feature-login`. A name without any ASCII letter or digit
 (`日本`) becomes a short hash of itself, so two such projects or branches do not
 share a session.
@@ -221,7 +222,9 @@ The naming table above governs `:Session load [name]` when a name *is*
 given, and `:Session save [name]` (no name given) *only while nothing is
 currently loaded/saved this session* — as soon as you've loaded or saved
 any session (explicitly named or auto-resolved), a bare `:Session save`
-targets that one instead of re-deriving from the naming table. Load
+targets that one instead of re-deriving from the naming table (except the
+`last` exit snapshot: after `:LastSession`, a project/branch-aware bare save
+still goes to the project's own session). Load
 `nvim_main`, then explicitly save a second copy as `nvim_main_2`, then a
 bare `:Session save` afterwards updates `nvim_main_2` — not `nvim_main` and
 not a fresh auto-resolved name — because `nvim_main_2` is what you're
@@ -241,9 +244,9 @@ name) and autoload instead resolve in this order:
    the same result the naming table above gives a save — but only when that
    session's file actually exists; a project that was never saved has none
    to prefer.
-2. **The remembered last-loaded/saved session**: the name most recently
-   passed to a successful `:Session load <name>`, or auto-resolved by a
-   `:Session save`/autosave — persisted in a small `.state.json` file in
+2. **The remembered last-loaded/saved session**: the name of the session
+   most recently loaded or saved (with or without a name, autosave included;
+   not the exit snapshot) — persisted in a small `.state.json` file in
    `root`, so it survives restarts. This one pointer is shared by every
    project, so it only wins when (1) has nothing to offer: `project_aware`
    and `branch_aware` are both off, or the current project has no saved
