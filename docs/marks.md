@@ -185,12 +185,11 @@ like the rest:
 | `marks_sync` | `:Session marks defaults sync` |
 | `marks_debug` | `:Session marks debug` |
 
-The numbered jumps are templates with one `%d`, expanded for 1 to 9. They are
-bound only when `keymaps` is a table; an empty one is enough:
+The numbered jumps are templates with one `%d`, expanded for 1 to 9. A set
+template is bound with or without a `keymaps` table:
 
 ```lua
 require("sessions").setup({
-  keymaps = {},                  -- needed for the two templates below
   marks = {
     enable = true,
     select_key = "<leader>%d",   -- <leader>1 … <leader>9 jump
@@ -216,8 +215,9 @@ setup uses — and takes its entries, in harpoon's order and with harpoon's
 cursor positions, before topping up with the defaults. Without one, the
 defaults alone are seeded. Either way this happens once: the marker file
 `root/marks/.seeded-<scope>` records it, and an emptied list stays empty.
-Seeding runs at `VimEnter`, for the scope of the directory Neovim started in,
-so the plugin has to be loaded by then.
+Seeding runs at `VimEnter`, for the scope of the directory Neovim started in.
+Loaded later than that, the plugin seeds right after `setup()`, for the scope of
+the directory Neovim is in then.
 
 `:Session marks import-harpoon [bucket]` does the same on demand, merging
 harpoon's entries ahead of whatever is already listed. The bucket argument is

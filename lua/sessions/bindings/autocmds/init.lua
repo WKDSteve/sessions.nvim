@@ -348,18 +348,24 @@ function M.enable_marks(cfg, aug)
   -- Seeding waits for VimEnter and one tick: the first run may import
   -- harpoon's list, which needs the data directory readable and nothing
   -- else racing for it, and a plugin manager may still be loading.
-  create_autocmd("VimEnter", function()
+  local function seed()
     vim.schedule(function()
       local what = require("sessions.marks").seed_once()
       if what then
         n.info(("marks: list seeded from %s"):format(what))
       end
     end)
-  end, {
-    group = aug,
-    desc = "sessions.nvim: seed the mark list on first use",
-    once = true,
-  })
+  end
+  -- Loaded late: `VimEnter` is over and will not fire again.
+  if vim.v.vim_did_enter == 1 then
+    seed()
+  else
+    create_autocmd("VimEnter", seed, {
+      group = aug,
+      desc = "sessions.nvim: seed the mark list on first use",
+      once = true,
+    })
+  end
 end
 
 return M

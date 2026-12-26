@@ -28,7 +28,11 @@ function M.setup(opts)
   require("sessions.bindings.autocmds").enable()
 
   local cfg = require("sessions.config").cfg
-  if cfg.keymaps ~= false then
+  -- The numbered mark jumps are templates in the `marks` block: a set one is
+  -- bound whether or not there is a `keymaps` table.
+  local marks = cfg.marks
+  local mark_keys = marks and marks.enable and (marks.select_key or marks.preview_key)
+  if cfg.keymaps ~= false or mark_keys then
     -- The group label comes with declaring the keys now; `which_key.enable`
     -- only decides whether it is offered at all.
     require("sessions.bindings.keymaps").attach(

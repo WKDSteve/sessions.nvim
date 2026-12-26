@@ -253,7 +253,6 @@ Default values (pass to setup(opts)): >lua
       preview = { max_kb = 1536, max_lines = 4000 },
       select_key = false,          -- e.g. "<leader>%d"
       preview_key = false,         -- e.g. "<M-%d>"
-      -- both are bound only when `keymaps` is a table ({} is enough)
     },
 
     -- A corner indicator (needs ui.nvim's ui.kit); while shown it replaces

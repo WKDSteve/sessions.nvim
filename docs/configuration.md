@@ -162,8 +162,7 @@ require("sessions").setup({
                                    --   <C-f>/<C-p> scroll it, <Tab> hops in, <CR> there opens at the cursor line (marks.md)
     },
     preview = { max_kb = 1536, max_lines = 4000 },
-    select_key = false,            -- e.g. "<leader>%d": <leader>1..9 jump to entry N (both templates are
-                                   --   bound only when `keymaps` is a table; `keymaps = {}` is enough)
+    select_key = false,            -- e.g. "<leader>%d": <leader>1..9 jump to entry N
     preview_key = false,           -- e.g. "<M-%d>":     <M-1>..9 preview entry N
   },
 

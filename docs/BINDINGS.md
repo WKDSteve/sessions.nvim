@@ -34,8 +34,8 @@ shows up in which-key (if installed) and `:map` without further work. A
 The numbered mark jumps are not `keymaps` entries but templates in the
 `marks` block — `select_key = "<leader>%d"` binds `<leader>1`…`<leader>9` to
 `:Session marks select N`, `preview_key = "<M-%d>"` binds `<M-1>`…`<M-9>` to
-`:Session marks preview N`. Both are bound only when `keymaps` is a table
-(`keymaps = {}` is enough). See [marks.md](marks.md#keymaps).
+`:Session marks preview N`. A set template is bound with or without a `keymaps`
+table. See [marks.md](marks.md#keymaps).
 
 The `kit` marks menu has buffer-local keys of its own (not `keymaps` entries,
 and not global): `<C-f>`/`<C-p>` (or `<PageDown>`/`<PageUp>`) scroll the preview,
@@ -156,5 +156,5 @@ exact `autoload`/`autosave` semantics.
 With `marks.enable = true` it adds three more: `BufLeave` records the cursor
 position of a marked file (debounced by `marks.context_debounce_ms`),
 `VimLeavePre` flushes what is still pending, and a one-shot `VimEnter`
-seeds the list the first time its store is created — from a harpoon list
+(at once when the plugin is loaded later) seeds the list the first time its store is created — from a harpoon list
 when `marks.import_harpoon` finds one, else from `marks.defaults`.
