@@ -214,7 +214,13 @@ function M.ensure_mounted()
     -- string for the plain statusline segment, which genuinely cannot go
     -- multi-line) -- `cfg.chip.text`'s own formatter, re-read fresh here
     -- like every other field on this call.
+    -- Hidden (timed out, toggled off): nothing is computed. The kit reads the text on every
+    -- refresh, also on each mode change with `track_mode`, and the render searches the project
+    -- root and reads HEAD. An empty text closes the window just as `visible = false` does.
     text = function()
+      if not visible then
+        return ""
+      end
       return require("sessions.chip_text").render(cfg().text)
     end,
     visible = function()

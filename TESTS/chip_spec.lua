@@ -44,6 +44,38 @@ return function(H)
     return calls, restore
   end
 
+  -- ----------------------------------------------- hidden: nothing is computed
+
+  do
+    setup({ chip = { enable = true, timeout_ms = false } })
+    local chip = load_module()
+    local calls, restore = stub_recording_kit()
+    local renders = 0
+    local restore_text = H.stub("sessions.chip_text", {
+      render = function()
+        renders = renders + 1
+        return "shown " .. renders
+      end,
+    })
+
+    chip.ensure_mounted()
+    local opts = calls[1][2]
+    H.eq(opts.visible(), true, "shown: visibility")
+    H.eq(opts.text(), "shown 1", "shown: text")
+    H.eq(renders, 1, "shown: renders")
+    chip.toggle()
+    H.eq(opts.visible(), false, "hidden: visibility")
+    H.eq(opts.text(), "", "hidden: text")
+    H.eq(renders, 1, "hidden: renders")
+    chip.pulse()
+    H.eq(opts.visible(), true, "shown again: visibility")
+    H.eq(opts.text(), "shown 2", "shown again: text")
+    H.eq(renders, 2, "shown again: renders")
+
+    restore_text()
+    restore()
+  end
+
   -- ---------------------------------------------------- chip.enable = false
 
   do
