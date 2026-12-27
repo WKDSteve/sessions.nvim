@@ -91,10 +91,10 @@ single line when `marks.enable` is off, rather than "unknown subcommand".
 **`edit`** is the one that changes the list: a floating buffer, one absolute
 path per line. Reorder lines, delete some, paste a new one — `:w` or closing
 the window (`q`, `<Esc>`, or just leaving it) hands the lines back and the
-list follows. `<CR>` on a line opens that file; `<C-x>`, `<C-v>`, `<C-t>`
-open it in a split, vsplit or tab. Deleting a line that is a default or pin
-asks: *list only* (it returns on the next `defaults sync`), *unpin too*, or
-*keep it*.
+list follows. `<CR>` on a line opens that file (the one the store gets: a
+pasted `~/…` or `$HOME/…` is expanded); `<C-x>`, `<C-v>`, `<C-t>` open it in a
+split, vsplit or tab. Deleting a line that is a default or pin asks: *list
+only* (it returns on the next `defaults sync`), *unpin too*, or *keep it*.
 
 **`kit`** is this plugin's own UI (built on `ui.nvim`'s `ui.kit.shortlist`),
 tried first by `auto`: no fuzzy-search prompt — this list rarely holds more

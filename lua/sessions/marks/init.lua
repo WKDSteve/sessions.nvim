@@ -872,11 +872,25 @@ end
 
 -- ---------------------------------------------------------------- navigation
 
+---@internal
+---The file an entry or a line of the list stands for. A typed one may say `~`, `$HOME` or a name relative to the
+---working directory: the store gets what that means, and so must the editor. An absolute one (and an address) is a
+---name as it is.
+---@param p string
+---@return string
+local function file_of(p)
+  if is_absolute(p) or p:find("^%a[%w+.-]+://") then
+    return p
+  end
+  return M.canon(p)
+end
+
 ---`:edit` (or `split`, `vsplit`, `tabedit`) a listed file. `:edit` on the file one is in reads it again, and refuses
 ---with E37 while it has unsaved changes: there is nothing to open then, only the cursor to move.
 ---@param cmd string
 ---@param path string
 function M.open_file(cmd, path)
+  path = file_of(path)
   local buf = vim.api.nvim_get_current_buf()
   if
     cmd == "edit"
@@ -899,10 +913,11 @@ function M.select(n)
   if not it then
     return false, ("no mark at %d (%d listed)"):format(n, #items)
   end
-  if not is_file(it.path) then
+  local path = file_of(it.path)
+  if not is_file(path) then
     return false, "file is gone: " .. it.path
   end
-  M.open_file("edit", it.path)
+  M.open_file("edit", path)
   local last = vim.api.nvim_buf_line_count(0)
   pcall(
     vim.api.nvim_win_set_cursor,
