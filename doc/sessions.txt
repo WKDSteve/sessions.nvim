@@ -351,14 +351,19 @@ command.
 :Session save-tab [name]                                *:Session-save-tab*
     Save only the current tab's windows, under `root/.tabs/`. The other tabs
     stay as they are; the file tree and reading copies of this one are shown
-    again after the save.
+    again after the save. A [name] that is there asks first (default: No),
+    unless it is the snapshot this tab holds; without a UI nothing is written.
+    `:Session! save-tab [name]` does not ask.
 
 :Session load-tab <name>                                *:Session-load-tab*
     Load a tab snapshot into a new tab. Its directory is that of the new tab
     (|:tcd|), the other tabs keep theirs.
 
 :Session save-layout <name>                          *:Session-save-layout*
-    Save the window-split structure only, under `root/layouts/`.
+    Save the window-split structure only, under `root/layouts/`. A <name>
+    that is there asks first (default: No), unless it is the layout this tab
+    holds; without a UI nothing is written. `:Session! save-layout <name>`
+    does not ask.
 
 :Session load-layout <name>                          *:Session-load-layout*
     Rebuild a saved split structure in the current tab: its other windows are

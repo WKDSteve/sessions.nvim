@@ -26,6 +26,11 @@ standalone `:LastSession` convenience command.
 | `:SessionLoad` | Open a session picker with live preview (Snacks.picker or Telescope) — see [Picker Integration](picker.md) |
 | `:Session marks …` | The mark list — an ordered set of files jumped to by number, with pins and defaults; `add`, `remove`, `pin`, `unpin`, `defaults sync\|reset`, `select <n>`, `preview <n>`, `menu [kind]`, `list`, `debug`, `import-harpoon`. Off unless `marks.enable = true`; see [Marks](marks.md) |
 
+`save-tab <name>` and `save-layout <name>` ask before they replace a snapshot of
+that name (default: No), unless it is the one the current tab holds (loaded or
+saved there). Without a UI nothing is written. `:Session! save-tab <name>` and
+`:Session! save-layout <name>` replace it unasked.
+
 Where the file system ignores case (Windows, macOS by default), `Foo` and `foo`
 are one session: `delete` and `rename` take the active and the remembered
 session along under either spelling, and `rename foo Foo` changes the case.
