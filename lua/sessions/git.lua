@@ -88,22 +88,23 @@ local function read_branch_from_head(start_path)
   return nil, "unknown"
 end
 
+---@param from? string  The folder asked about; the working directory without it
 ---@return string|nil
-function M.current_branch()
+function M.current_branch(from)
   -- The file read first: `lib.nvim.git` starts a `git` process (~150 ms on Windows, on every save and name
   -- resolution). Where the file already gives git's own answer (a branch, a detached HEAD, no repository) no
   -- process starts; lib.nvim answers only what the file cannot know: an unreadable HEAD, the reftable format, and a
   -- `GIT_DIR` in the environment (git then reads a repository the upward search does not see). A bare repository as
   -- the working directory counts as no repository (sessions are not kept there).
   if (vim.env.GIT_DIR or "") == "" then
-    local direct, state = read_branch_from_head(vim.fn.getcwd())
+    local direct, state = read_branch_from_head(from or vim.fn.getcwd())
     if state ~= "unknown" then
       return direct
     end
   end
   local ok, git = pcall(require, "lib.nvim.git")
   if ok then
-    local branch = git.current_branch()
+    local branch = git.current_branch(from and { dir = from } or nil)
     -- Guard against lib.nvim returning a message: no branch name holds a space or a colon. Looking for the word
     -- "error" refused `fix/error-message` too.
     return (branch and branch ~= "" and not branch:find("[%s:]")) and branch or nil
@@ -111,7 +112,7 @@ function M.current_branch()
   -- Fallback without spawning a process -- `lib.nvim.git` isn't installed,
   -- so this is the only way to answer at all. Runs on every session name
   -- resolution, which is the whole reason a process spawn had to go.
-  return (read_branch_from_head(vim.fn.getcwd()))
+  return (read_branch_from_head(from or vim.fn.getcwd()))
 end
 
 --- Same question as `M.current_branch()`, but NEVER through
@@ -134,12 +135,14 @@ function M.current_branch_no_spawn()
 end
 
 ---@param markers string[]
+---@param from? string  The folder asked about; the working directory without it
 ---@return string|nil
-function M.project_root(markers)
+function M.project_root(markers, from)
+  from = from or vim.fn.getcwd()
   local ok, find_upward = pcall(require, "lib.nvim.fs.find_upward_dir")
   -- (not below a folder called `$NAME`: lib.nvim would look into the project the variable names)
-  if ok and not upward.is_literal(vim.fn.getcwd()) then
-    local root = find_upward(markers, vim.fn.getcwd())
+  if ok and not upward.is_literal(from) then
+    local root = find_upward(markers, from)
     -- Guard against lib.nvim returning a message: a folder found from the working directory is an absolute path.
     -- Looking for the word "error" refused every project below `error-reports/`, and their sessions shared one name.
     if root and (root:find("^[/\\]") or root:find("^%a:[/\\]")) then
@@ -147,7 +150,7 @@ function M.project_root(markers)
     end
     return nil
   end
-  local found = upward.find(markers, vim.fn.getcwd())
+  local found = upward.find(markers, from)
   if found then
     local dir = vim.fs.dirname(found)
     if dir and dir ~= "" then
@@ -296,13 +299,14 @@ end
 --- Resolve auto session name from project root and/or branch.
 --- Returns default_name if no valid parts found (safe fallback).
 ---@param cfg Sessions.Config
+---@param from? string  The folder to name; the working directory without it
 ---@return string
 ---@see sessions.core
-function M.resolve_name(cfg)
+function M.resolve_name(cfg, from)
   local parts = {}
 
   if cfg.project_aware then
-    local root = M.project_root(cfg.project_markers)
+    local root = M.project_root(cfg.project_markers, from)
     if root and root ~= "" then
       local basename = vim.fn.fnamemodify(root, ":t")
       if basename and basename ~= "" then
@@ -315,7 +319,7 @@ function M.resolve_name(cfg)
   end
 
   if cfg.branch_aware then
-    local branch = M.current_branch()
+    local branch = M.current_branch(from)
     if branch and branch ~= "" then
       local sanitized = name_part(branch)
       if sanitized ~= "" then

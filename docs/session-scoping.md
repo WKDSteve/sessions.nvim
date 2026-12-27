@@ -23,7 +23,9 @@ copies are shown again right after. The other tabs stay as they are.
 into it, leaving every other open tab untouched — unlike `:Session load`,
 which collapses to a single tab. The directory the snapshot was saved in
 becomes that of the new tab (`:tcd`); the other tabs keep theirs, and the
-active session stays the active one.
+active session stays the active one. Quitting in that tab saves as quitting
+anywhere else: the exit autosave goes by the directory of the editor, not by
+one a tab or window has for itself.
 
 Auto-naming, `relative_paths`, and `root_remap` all apply the same way
 they do to full sessions, and the `on_save`/`on_load` hooks fire too.

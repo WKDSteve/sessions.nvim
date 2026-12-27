@@ -50,6 +50,8 @@ require("sessions").setup({
   --   "name"  -- pin autosave to this one fixed session regardless of
   --             project/branch (the old default's behavior).
   --   false   -- no autosave despite autosave = true.
+  -- On exit the folder is that of the editor (`:cd`), not one the current tab or window has for itself
+  -- (`:tcd`, also the one `load-tab` sets, or `:lcd`).
   -- An exit with no real file buffer open never overwrites an existing session, and neither does one
   -- after a load that failed half-way (until a load succeeds or you save by hand), nor one of a Neovim
   -- started for a file (`nvim README`), unless that session was loaded or saved in it.
