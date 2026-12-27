@@ -127,6 +127,21 @@ return function(H)
     restore()
   end
 
+  -- and a save without it keeps the pins an earlier one wrote ------------------
+  do
+    local pins_by_tab, restore = stub_ui_state()
+    pins_by_tab[cur_tab] = { a }
+    H.ok(pins.save(session), "pinned with ui.nvim")
+    restore()
+    local written = H.read(sidecar)
+    local without = H.stub("ui.bindings.keymaps.tabufline.state", false)
+    H.falsy(pins.save(session), "no ui.nvim -> save writes nothing")
+    without()
+    H.eq(vim.fn.filereadable(sidecar), 1, "no ui.nvim -> the pins file stays")
+    H.eq(H.read(sidecar), written, "as it was")
+    pins.delete(session)
+  end
+
   -- Lifecycle: delete / rename move the sidecar with the session --------------
   do
     local pins_by_tab, restore = stub_ui_state()

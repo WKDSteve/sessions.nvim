@@ -65,18 +65,17 @@ local function tab_pin_names(state, tab)
 end
 
 ---Capture every tabpage's pinned-buffer paths into the sidecar for
----`session_path`. Removes any stale sidecar and returns `false` when
----`ui.nvim` is not installed or no tabpage has anything pinned.
+---`session_path`. Returns `false` without touching the sidecar when `ui.nvim`
+---is not installed, and removes it when no tabpage has anything pinned.
 ---@param session_path string
 ---@return boolean wrote
 ---@return string|nil err  `"<sidecar path>: <reason>"` when there was something to write and the write failed (the stale sidecar is then removed too)
 function M.save(session_path)
-  local path = sidecar_path(session_path)
   local state = tabufline_state()
   if not state then
-    os.remove(path)
     return false
   end
+  local path = sidecar_path(session_path)
 
   local tabs = {}
   local any = false
