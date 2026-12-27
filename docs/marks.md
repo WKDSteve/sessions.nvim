@@ -241,7 +241,7 @@ not written over. `:Session marks defaults reset` changes nothing while
 `pins.json` cannot be read or holds anything but paths: the list would lose
 the marks of the pins it does not see.
 
-A change that does not get to disk is reported as such, not as done. The edit
-menu then stays modified, and `<CR>` leaves it open: what was typed in it can
-be saved again with `:w`. A first run that cannot write the list is not
-counted: the next start seeds it again.
+A change that does not get to disk is reported as such, not as done. After
+`:w` or `<CR>` the edit menu stays open and modified, so what was typed in it
+can be saved again; closing it drops those lines. A first run that cannot write
+the list is not counted: the next start seeds it again.
