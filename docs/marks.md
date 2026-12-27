@@ -61,6 +61,10 @@ used here) — and per branch when `branch_aware` is on. The store is
 `root/marks/<project>-<hash>[-<branch>].json`. Pins are shared across scopes
 either way; they are a property of the machine, not of a project.
 
+The edit menu stays with the list it was opened for. Its lines are written
+there also when the menu is left for a tab or window with another project's
+directory, and a question about a pinned entry is answered from there.
+
 ## Commands
 
 | Command | Does |

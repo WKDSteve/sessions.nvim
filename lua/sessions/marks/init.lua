@@ -171,10 +171,33 @@ end
 
 -- ---------------------------------------------------------------- scope
 
+---The scope `M.in_scope` holds while it runs.
+---@type string|nil
+local held_scope
+
+---Call `fn(...)` with `key` (an earlier answer of `scope_key()`) as the scope, wherever the editor stands by now. For
+---what is answered late: a list that was shown belongs to its project, not to that of the tab one has moved to.
+---@param key string
+---@param fn function
+---@return any ...
+function M.in_scope(key, fn, ...)
+  local before = held_scope
+  held_scope = key
+  local res = { pcall(fn, ...) }
+  held_scope = before
+  if not res[1] then
+    error(res[2], 0)
+  end
+  return unpack(res, 2, table.maxn(res))
+end
+
 ---The key the live list is stored under: `"global"`, or the project (and
 ---branch) for `marks.scope = "project"`.
 ---@return string
 function M.scope_key()
+  if held_scope then
+    return held_scope
+  end
   local cfg = config()
   if mcfg().scope ~= "project" then
     return "global"
