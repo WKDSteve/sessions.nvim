@@ -146,6 +146,13 @@ local PENDING = {}
 local SHOWN = {}
 
 ---@internal
+---The scope each menu buffer shows, as it was when it was opened. The question about a pinned entry is answered
+---later: by then the current tab or window may have the directory of another project (`marks.scope = "project"`),
+---and the lines would be written over that project's list.
+---@type table<integer, string>
+local SCOPES = {}
+
+---@internal
 ---@param items { path: string }[]
 ---@return table<string, true>
 local function keys_of(items)
@@ -165,8 +172,9 @@ end
 ---entering another window dismisses it too. Over that window nothing more is
 ---asked, the entries still to come are kept.
 ---@param lines string[]
+---@param listed Sessions.Mark[]  the list the menu shows, as stored
 ---@param done fun(lines: string[], left: boolean)
-local function confirm_pinned_removals(lines, done)
+local function confirm_pinned_removals(lines, listed, done)
   local normkey = require("lib.nvim.fs.normkey")
   local pinned = marks.pinned_set()
   if not next(pinned) then
@@ -181,7 +189,7 @@ local function confirm_pinned_removals(lines, done)
     end
   end
   local leaving = {}
-  for _, it in ipairs(marks.list()) do
+  for _, it in ipairs(listed) do
     local k = normkey(it.path, { realpath = true })
     if pinned[k] and not present[k] then
       present[k] = true
@@ -255,10 +263,15 @@ local function apply(buf, done)
   if PENDING[buf] or not vim.api.nvim_buf_is_valid(buf) then
     return
   end
+  local scope = SCOPES[buf] or marks.scope_key()
+  ---@return Sessions.Mark[]
+  local function stored()
+    return marks.in_scope(scope, marks.list)
+  end
   -- Looked at and left: writing the lines back would undo what another Neovim did to the list meanwhile.
   if not vim.bo[buf].modified then
     if done then
-      done(marks.list(), false)
+      done(stored(), false)
     end
     return
   end
@@ -269,7 +282,7 @@ local function apply(buf, done)
     local here = keys_of(vim.tbl_map(function(line)
       return { path = vim.trim(line) }
     end, lines))
-    for _, it in ipairs(marks.list()) do
+    for _, it in ipairs(stored()) do
       local key = next(keys_of({ it }))
       if key and not SHOWN[buf][key] and not here[key] then
         lines[#lines + 1] = it.path
@@ -277,7 +290,7 @@ local function apply(buf, done)
     end
   end
   local tick = vim.api.nvim_buf_get_changedtick(buf)
-  local ok, err = pcall(confirm_pinned_removals, lines, function(out, left)
+  local ok, err = pcall(confirm_pinned_removals, lines, stored(), function(out, left)
     PENDING[buf] = nil
     local alive = vim.api.nvim_buf_is_valid(buf)
     -- the answer may come late: only a buffer untouched since the question counts as saved by it
@@ -296,7 +309,7 @@ local function apply(buf, done)
       local at = vim.api.nvim_buf_line_count(buf)
       vim.api.nvim_buf_set_lines(buf, at, at, false, kept)
     end
-    local items = marks.set_paths(out)
+    local items = marks.in_scope(scope, marks.set_paths, out)
     SHOWN[buf] = alive and keys_of(items) or nil
     if untouched then
       vim.bo[buf].modified = false
@@ -334,6 +347,7 @@ function M.open_edit()
   end
   ensure_highlight()
 
+  local scope = marks.scope_key()
   local items = marks.list()
   local lines = {}
   for i, it in ipairs(items) do
@@ -345,7 +359,7 @@ function M.open_edit()
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
   vim.bo[buf].filetype = "sessions-marks"
-  vim.api.nvim_buf_set_name(buf, "sessions://marks/" .. marks.scope_key())
+  vim.api.nvim_buf_set_name(buf, "sessions://marks/" .. scope)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modified = false
 
@@ -355,7 +369,7 @@ function M.open_edit()
     relative = "editor",
     style = "minimal",
     border = "rounded",
-    title = (" marks (%s) "):format(marks.scope_key()),
+    title = (" marks (%s) "):format(scope),
     width = width,
     height = height,
     row = math.floor((vim.o.lines - height) / 2),
@@ -365,6 +379,7 @@ function M.open_edit()
   vim.wo[win].cursorline = true
   STATE.buf, STATE.win = buf, win
   SHOWN = { [buf] = keys_of(items) }
+  SCOPES = { [buf] = scope }
 
   -- Computed once for the lifetime of this menu session, not per keystroke
   -- (PERF-93) -- pins/defaults cannot change from inside this buffer.
