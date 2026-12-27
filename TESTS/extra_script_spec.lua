@@ -38,8 +38,8 @@ return function(H)
   setup()
 
   for _, kind in ipairs({
-    { save = core.save, load = core.load },
-    { save = core.save_tab, load = core.load_tab },
+    { save = core.save, load = core.load, file = "/fo.vim" },
+    { save = core.save_tab, load = core.load_tab, file = "/.tabs/fo.vim" },
   }) do
     clear()
     vim.fn.delete(root, "rf") -- the files of the round before: one is found by its name below
@@ -49,7 +49,7 @@ return function(H)
     vim.cmd.edit(vim.fn.fnameescape(dir .. "/work/a.txt"))
     H.ok(kind.save("fo"))
 
-    local found = vim.fn.globpath(root, "**/fo.vim", false, true)[1]
+    local found = root .. kind.file
     local text = table.concat(vim.fn.readfile(found), "\n")
     H.ok(not text:find("s:sx", 1, true), "the saved script holds no x.vim block")
 
