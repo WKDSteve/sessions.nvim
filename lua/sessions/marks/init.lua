@@ -400,6 +400,10 @@ end
 local told = {}
 
 ---@internal
+---Said to whoever asked for a change that did not get to disk (`write_items` names the reason).
+local NOT_WRITTEN = "the list was not written"
+
+---@internal
 ---@param items Sessions.Mark[]
 ---@param unasked boolean|nil  a write behind the user's back (cursor positions): say each refusal once
 ---@return boolean ok
@@ -635,7 +639,10 @@ function M.add(path, opts)
   else
     items[#items + 1] = entry
   end
-  return write_items(items), nil
+  if not write_items(items) then
+    return false, NOT_WRITTEN
+  end
+  return true, nil
 end
 
 ---Remove a file from the live list. A default or pin comes back on the
@@ -654,7 +661,10 @@ function M.remove(path)
     return false, "not in the list: " .. abs
   end
   table.remove(items, at)
-  return write_items(items), nil
+  if not write_items(items) then
+    return false, NOT_WRITTEN
+  end
+  return true, nil
 end
 
 ---Pin a file: a machine-local default, added to the live list now.
@@ -685,6 +695,7 @@ function M.pin(path, opts)
   end
   local items = read_items()
   local at = index_of(items, abs)
+  local written = true
   if not at then
     local entry = { path = abs, row = 1, col = 0 }
     if opts.front then
@@ -692,11 +703,14 @@ function M.pin(path, opts)
     else
       items[#items + 1] = entry
     end
-    write_items(items)
+    written = write_items(items)
   elseif opts.front and at ~= 1 then
     local entry = table.remove(items, at)
     table.insert(items, 1, entry)
-    write_items(items)
+    written = write_items(items)
+  end
+  if not written then
+    return false, "pinned, but " .. NOT_WRITTEN
   end
   return true, already and "already pinned" or nil
 end
@@ -739,6 +753,7 @@ end
 ---Top up: append every default or pin that is missing from the live list,
 ---in defaults order. Existing entries are left where they are.
 ---@return integer added
+---@return string|nil err  there was something to add and it was not written
 function M.defaults_sync()
   local items = read_items()
   local have = {}
@@ -754,8 +769,8 @@ function M.defaults_sync()
       added = added + 1
     end
   end
-  if added > 0 then
-    write_items(items)
+  if added > 0 and not write_items(items) then
+    return 0, NOT_WRITTEN
   end
   return added
 end
@@ -789,6 +804,7 @@ end
 ---positions of the survivors kept. Duplicates and blanks are ignored.
 ---@param paths string[]
 ---@return Sessions.Mark[] items
+---@return boolean written  false: the store is as it was
 function M.set_paths(paths)
   local old = read_items()
   local items, seen = {}, {}
@@ -810,8 +826,8 @@ function M.set_paths(paths)
       end
     end
   end
-  write_items(items)
-  return items
+  local written = write_items(items)
+  return items, written
 end
 
 ---Remember the cursor position of several marked files at once: one store
@@ -1026,7 +1042,9 @@ function M.import_harpoon(opts)
       items[#items + 1] = it
     end
   end
-  write_items(items)
+  if not write_items(items) then
+    return 0, NOT_WRITTEN
+  end
   return imported, nil
 end
 
@@ -1039,14 +1057,25 @@ function M.seed_once(opts)
   if not claim_first_run() then
     return nil
   end
+  -- A list that was not written is not seeded: the next start tries again.
+  local function again()
+    uv.fs_unlink(seed_marker_path())
+    return nil
+  end
   if mcfg().import_harpoon ~= false then
-    local n = M.import_harpoon(opts)
+    local n, import_err = M.import_harpoon(opts)
+    if import_err == NOT_WRITTEN then
+      return again()
+    end
     if n > 0 then
       M.defaults_sync()
       return "harpoon"
     end
   end
-  M.defaults_sync()
+  local _, err = M.defaults_sync()
+  if err then
+    return again()
+  end
   return "defaults"
 end
 
