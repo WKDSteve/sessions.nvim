@@ -94,7 +94,7 @@ since-deleted file does not resurrect it as a blank `[New]` buffer sitting
 in the layout under its old name. A modified buffer is left alone even
 when its file is missing, so unsaved content is never thrown away. `save`,
 `load`, `load_tab` and autoload report the paths they dropped (`save_tab`
-drops them without saying) as an extra return value, surfaced
+drops them from its own tab only, without saying) as an extra return value, surfaced
 by the usercmds/autoload notify calls as `dropped (file no longer
 exists): ...`.
 

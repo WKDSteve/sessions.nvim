@@ -367,13 +367,15 @@ end
 ---silently take the whole tabpage down with it, defeating the reason this
 ---branch exists in the first place.
 ---@param bufnr integer
-local function switch_windows_off(bufnr)
+---@param tab? integer  Only the windows of this tab page
+local function switch_windows_off(bufnr, tab)
   -- Only split windows are touched. A floating window on a scratch buffer
   -- (a notification toast, a keystroke HUD, a plugin's popup) is that
   -- buffer's window: nvim_buf_delete closes it along with the buffer, and
   -- closing or redirecting it first would tear down (or repurpose) UI that
   -- was never part of the saved layout to begin with.
-  for _, win in ipairs(api.nvim_list_wins()) do
+  local wins = tab and api.nvim_tabpage_list_wins(tab) or api.nvim_list_wins()
+  for _, win in ipairs(wins) do
     if
       api.nvim_win_is_valid(win)
       and api.nvim_win_get_buf(win) == bufnr
@@ -436,6 +438,38 @@ local function shown_outside_tab(bufnr, tab)
 end
 
 ---@internal
+---Set 'buflisted' without an event: the buffer leaves the list for the length of one write, which no tabline and no
+---dirty mark has to hear of.
+---@param bufnr integer
+---@param listed boolean
+local function set_listed(bufnr, listed)
+  local ignore = vim.o.eventignore
+  vim.o.eventignore = "all"
+  pcall(api.nvim_set_option_value, "buflisted", listed, { buf = bufnr })
+  vim.o.eventignore = ignore
+end
+
+---@internal
+---Take `bufnr` out of what is about to be saved: its windows are closed and it is deleted. A save of one tab (`tab`
+---with `unlisted`) leaves the other tabs alone: a buffer one of them shows only loses its windows in `tab` and is
+---unlisted, so that the session does not name it; the caller lists what is in `unlisted` again after the write.
+---@param bufnr integer
+---@param tab? integer
+---@param unlisted? integer[]
+local function drop_buffer(bufnr, tab, unlisted)
+  if tab and unlisted and shown_outside_tab(bufnr, tab) then
+    switch_windows_off(bufnr, tab)
+    if bo[bufnr].buflisted then
+      set_listed(bufnr, false)
+      unlisted[#unlisted + 1] = bufnr
+    end
+    return
+  end
+  switch_windows_off(bufnr)
+  pcall(api.nvim_buf_delete, bufnr, { force = true })
+end
+
+---@internal
 ---Force-delete any buffer matching `cfg.blacklist` (buftype, filetype, or
 ---path prefix) before a save, so it never ends up in the session file.
 ---Unloaded buffers count too: `:mksession` writes every *listed* buffer as
@@ -452,7 +486,9 @@ end
 ---left alone and lands in the session, as one whose file is gone does (`wipe_stale`): a save must not
 ---throw typed text away. On the way out it is wiped like the others, there is nothing left to keep.
 ---@param leaving boolean  The save of an exit
-local function wipe_blacklisted(leaving)
+---@param tab? integer  A save of this tab only, see `drop_buffer`
+---@param unlisted? integer[]
+local function wipe_blacklisted(leaving, tab, unlisted)
   local bl = require("sessions.config").cfg.blacklist
   local bufs = api.nvim_list_bufs()
   for i = 1, #bufs do
@@ -484,8 +520,7 @@ local function wipe_blacklisted(leaving)
       -- would tear that UI down for nothing.
       local unsaved = not leaving and bo[b].modified and (bt == "" or bt == "acwrite")
       if bad and not unsaved and (bo[b].buflisted or shown_in_split(b)) then
-        switch_windows_off(b)
-        pcall(api.nvim_buf_delete, b, { force = true })
+        drop_buffer(b, tab, unlisted)
       end
     end
   end
@@ -816,8 +851,9 @@ end
 ---the unsaved content is still there, and wiping it would throw that away
 ---instead of just tidying up the session.
 ---@param scope_tab? integer  Restrict to buffers not shown outside this tabpage (M.load_tab's "leave every other tab untouched" promise); omit for the global sweep save/load use.
+---@param unlisted? integer[]  With `scope_tab`, for a save of that tab: see `drop_buffer`
 ---@return string[] removed  Names (paths) of the buffers that were wiped
-local function wipe_stale(scope_tab)
+local function wipe_stale(scope_tab, unlisted)
   -- A file that is only out of reach keeps its buffer: closed, it would drop out of the session for good.
   local is_gone = require("sessions.util.gone")
   local removed = {}
@@ -831,11 +867,10 @@ local function wipe_stale(scope_tab)
         and is_gone(name)
         and not is_address(b, name)
         and (bo[b].buflisted or shown_in_split(b))
-        and not (scope_tab and shown_outside_tab(b, scope_tab))
+        and not (scope_tab and not unlisted and shown_outside_tab(b, scope_tab))
       then
         removed[#removed + 1] = name
-        switch_windows_off(b)
-        pcall(api.nvim_buf_delete, b, { force = true })
+        drop_buffer(b, scope_tab, unlisted)
       end
     end
   end
@@ -1280,7 +1315,8 @@ end
 --- Tab-scoped save: only the current tab's window layout, stored separately
 --- under root/.tabs/ so it can't collide with (or show up alongside) full
 --- sessions. Does not touch _current/_dirty/metadata — those track the
---- full workspace session, not tab snapshots.
+--- full workspace session, not tab snapshots. The other tabs stay as they are;
+--- in this one the tree and the reading copies are shown again, as after `save`.
 ---@param name string|nil  Explicit name; nil = auto-resolve
 ---@return boolean ok
 ---@return string|nil path_or_err
@@ -1294,8 +1330,13 @@ function M.save_tab(name)
   if not dir_ok then
     return false, dir_err
   end
-  wipe_blacklisted(is_leaving())
-  wipe_stale()
+  local tab = api.nvim_get_current_tabpage()
+  -- Read before the wipe closes them, like `save` does.
+  local tree_state = cfg.restore_tree and require("sessions.treeview").capture() or nil
+  local log_views = cfg.restore_logviews and require("sessions.logviews").capture(tab) or nil
+  local unlisted = {} ---@type integer[]
+  wipe_blacklisted(is_leaving(), tab, unlisted)
+  wipe_stale(tab, unlisted)
 
   -- prefer_current = false: tab snapshots are their own namespace, resolved
   -- straight from project/branch same as before `_current`-preference
@@ -1309,6 +1350,17 @@ function M.save_tab(name)
   vim.opt.sessionoptions = strip_tabpages(cfg.sessionoptions)
   local ok, err = write_session(path, save_cwd)
   apply_sessionoptions()
+  for _, bufnr in ipairs(unlisted) do
+    set_listed(bufnr, true)
+  end
+  if not is_leaving() then
+    if tree_state then
+      pcall(require("sessions.treeview").apply, tree_state)
+    end
+    if log_views then
+      pcall(require("sessions.logviews").apply, log_views)
+    end
+  end
   if not ok then
     return false, err
   end
