@@ -75,6 +75,7 @@ which is all the process-free branch resolution ever reads.
 | `core_write_spec.lua` | a save that fails half-way leaves the session file that was there: full disk, `relative_paths`, tab snapshots, a link |
 | `core_buffers_spec.lua` | which buffers a save or a load may close: unsaved text below a blacklisted path stays, a buffer named by a URL is not a deleted file |
 | `save_tab_tabs_spec.lua` | `save-tab` leaves the other tabs as they are, keeps their files out of the tab session, and shows the tree and reading copies of its own tab again (filetree.nvim and casedesk.nvim are fakes) |
+| `marks_context_scope_spec.lua` | with `marks.scope = "project"` a cursor position goes to the list of the project it was taken in, whatever tab or directory the debounced write runs in |
 | `half_loaded_spec.lua` | a load that raises half-way: the exit saves write the rest of it over no session |
 | `load_errors_spec.lua` | a load that fails says so, from the autoload and from both picker backends |
 | `window_dir_spec.lua` | walking through windows with a directory of their own does not forget the active session |

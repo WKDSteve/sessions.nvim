@@ -279,24 +279,35 @@ function M.enable()
   end
 end
 
----@type table<string, { row: integer, col: integer }>
+---Cursor positions not written yet: by list (`marks.scope_key()` at the time the buffer was left), then by file.
+---@type table<string, table<string, { row: integer, col: integer }>>
 local pending_context = {}
+---The list of each working directory asked about since the last write: with `marks.scope = "project"` a `BufLeave`
+---looks it up once per folder, not once per buffer.
+---@type table<string, string>
+local scope_of = {}
 ---@type Lib.Debounce.Handle|nil
 local context_debounce = nil
 
 ---@internal
 ---Write every remembered cursor position at once -- one store read and at
----most one write for the whole batch (`marks.update_contexts`), not one
+---most one write per list (`marks.update_contexts`), not one
 ---read/write pair per pending file: a burst that touched several marked
 ---buffers used to cost one store rewrite per file instead of the single
 ---write this module's own doc comment promises.
+---
+---Into the list that was the one when the buffer was left (`marks.in_scope`): by now the editor may be in another tab
+---or directory, and with that in another project.
 local function flush_context()
   if context_debounce then
     context_debounce.cancel()
   end
   local marks = require("sessions.marks")
-  pcall(marks.update_contexts, pending_context)
-  pending_context = {}
+  local pending = pending_context
+  pending_context, scope_of = {}, {}
+  for key, updates in pairs(pending) do
+    pcall(marks.in_scope, key, marks.update_contexts, updates)
+  end
 end
 
 ---The mark-list autocmds: the first-run seed, and the cursor position of a
@@ -327,7 +338,18 @@ function M.enable_marks(cfg, aug)
     if not ok then
       return
     end
-    pending_context[name] = { row = pos[1], col = pos[2] }
+    -- Still the directory of the window that is left: a change of the tab moves it after `BufLeave`.
+    local cwd = (vim.uv or vim.loop).cwd() or fn.getcwd()
+    if not scope_of[cwd] then
+      local found, key = pcall(require("sessions.marks").scope_key)
+      if not found then
+        return
+      end
+      scope_of[cwd] = key
+    end
+    local key = scope_of[cwd]
+    pending_context[key] = pending_context[key] or {}
+    pending_context[key][name] = { row = pos[1], col = pos[2] }
     if ms == 0 then
       flush_context()
       return

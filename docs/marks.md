@@ -206,7 +206,9 @@ require("sessions").setup({
 
 Leaving a buffer whose file is on the list records the cursor position
 (debounced by `marks.context_debounce_ms`, 200 ms by default, so a burst of
-window switches is one write). `select`, the pickers and the preview put the
+window switches is one write). With `scope = "project"` it goes into the list of
+the project the file was left in, also when the tab or the directory is another
+one by the time of the write. `select`, the pickers and the preview put the
 cursor back there. A position past the end of a file that got shorter is
 clamped, never an error.
 
