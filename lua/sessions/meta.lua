@@ -2,8 +2,9 @@
 --- Companion JSON metadata alongside each session file.
 --- Stored as .{name}.json in the same directory so it is hidden on Unix
 --- and not confused with session files by :Session list.
---- One name is taken: `.state.json` is the pointer of `sessions.state`, so the
---- metadata of a session `state` is `.state.session-meta`.
+--- Some names are taken: `.state.json` is the pointer of `sessions.state`, and
+--- `.x.<kind>.json` is a side file of a session `x`. The metadata of a session
+--- `state` or `x.<kind>` (an earlier version made such names) is `.<name>.session-meta`.
 
 require("sessions.@types")
 
@@ -25,17 +26,18 @@ local function is_state_name(base)
 end
 
 ---@internal
----Metadata that an earlier version wrote into the state file moves to `path`. It is only there until a save or a load
----puts the pointer over it; a pointer stays where it is.
----@param state_file string
+---Metadata that an earlier version wrote into a file that is also another's (the state file, a side file) moves to
+---`path`. It is only there until that other is written; a pointer or a side file stays where it is (neither has a
+---`saved_at`). Renamed, never deleted.
+---@param shared string
 ---@param path string
-local function adopt(state_file, path)
+local function adopt(shared, path)
   if uv.fs_lstat(path) then
     return
   end
-  local data = require("lib.nvim.fs.json").read(state_file)
+  local data = require("lib.nvim.fs.json").read(shared)
   if type(data) == "table" and data.last_loaded == nil and type(data.saved_at) == "string" then
-    require("lib.nvim.cross.fs.mutate").rename_file(state_file, path)
+    require("lib.nvim.cross.fs.mutate").rename_file(shared, path)
   end
 end
 
@@ -46,7 +48,7 @@ local function meta_path(session_path)
   local dir = vim.fn.fnamemodify(session_path, ":h")
   local base = vim.fn.fnamemodify(session_path, ":t:r")
   local path = dir .. "/." .. base .. ".json"
-  if not is_state_name(base) then
+  if not (is_state_name(base) or require("sessions.util.names").side_file(base)) then
     return path
   end
   -- No sidecar of any session ends like this: they all end in `.json`.
@@ -104,6 +106,16 @@ local function is_valid(data)
     end
   end
   return true
+end
+
+---Move the metadata of a session `<name>.<kind>` out of the way, before a side file of the session `<name>` at
+---`session_path` is written, removed or moved.
+---@param session_path string
+function M.make_room(session_path)
+  local stem = vim.fn.fnamemodify(session_path, ":r")
+  for kind in pairs(require("sessions.util.names").SIDE_KINDS) do
+    meta_path(stem .. "." .. kind .. ".vim")
+  end
 end
 
 ---@param session_path string

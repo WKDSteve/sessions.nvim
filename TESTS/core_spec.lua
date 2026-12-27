@@ -317,6 +317,7 @@ return function(H)
       "its unique temporary file's path reaches MAX_PATH"
     )
     local restore_meta = H.stub("sessions.meta", {
+      make_room = function() end,
       write = function()
         return false, long .. ": rename failed"
       end,
@@ -372,6 +373,7 @@ return function(H)
     local long = drive .. string.rep("x", 256 - #drive - #".json") .. ".json"
     H.eq(#vim.fn.fnamemodify(long, ":p"), 256, "the fake sidecar path is 256 characters")
     local restore_meta = H.stub("sessions.meta", {
+      make_room = function() end,
       write = function()
         return false, long .. ": rename failed"
       end,

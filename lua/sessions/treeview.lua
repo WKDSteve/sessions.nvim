@@ -36,6 +36,9 @@ local fn = vim.fn
 
 local M = {}
 
+---At most this many tabs get their tree back.
+M.MAX_TABS = 64
+
 ---At most this many open folders are saved and restored.
 M.MAX_EXPANDED = 5000
 
@@ -53,6 +56,9 @@ local MAX_ID_LEN = 4096
 ---@field view? string         The view on screen ("files", "buffers", "git", ...).
 ---@field expanded string[]    The open folders of the files view.
 ---@field open_nodes? table<string, (string|number)[]>  Per view of other sources: the ids of its open nodes, top to bottom.
+---@field tabs? Sessions.TreeState[]  With a tree in another tab: one state per such tab (see `capture_tabs`).
+---@field tab? integer        In `tabs`, on disk: the number of the tab.
+---@field handle? integer     In `tabs`, in memory: the tabpage.
 
 ---@internal
 ---Whether `name` is the name of a view: a word, handed to the tree as a name and never run.
@@ -255,6 +261,53 @@ function M.capture()
   return state
 end
 
+---What the trees of all tabs show (filetree.nvim has one per tab). With no tree but the current tab's this is what
+---`capture` returns. Else `tabs` holds one state per tab with a tree, its `handle` the tabpage; the fields beside it
+---are the current tab's (or the first one's), for a reader that knows one tree only.
+---@return Sessions.TreeState|nil
+function M.capture_tabs()
+  if not package.loaded["filetree"] then
+    return nil
+  end
+  local current = vim.api.nvim_get_current_tabpage()
+  local tabs, own = {}, nil
+  for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+    local state = vim.api.nvim_win_call(vim.api.nvim_tabpage_get_win(tab), M.capture)
+    if state then
+      state.handle = tab
+      tabs[#tabs + 1] = state
+      own = tab == current and state or own
+    end
+  end
+  if #tabs == 0 or (#tabs == 1 and own) then
+    return own
+  end
+  local all = vim.tbl_extend("force", {}, own or tabs[1])
+  all.tabs = tabs
+  return all
+end
+
+---@internal
+---`state` as it goes to disk: a tabpage handle means nothing to the next Neovim, its number does. A tab closed since
+---the capture is left out.
+---@param state table
+---@return table
+local function numbered(state)
+  if not state.tabs then
+    return state
+  end
+  local out = vim.tbl_extend("force", {}, state)
+  out.handle, out.tabs = nil, {}
+  for _, entry in ipairs(state.tabs) do
+    if vim.api.nvim_tabpage_is_valid(entry.handle) then
+      local copy = vim.tbl_extend("force", {}, entry)
+      copy.handle, copy.tab = nil, vim.api.nvim_tabpage_get_number(entry.handle)
+      out.tabs[#out.tabs + 1] = copy
+    end
+  end
+  return out
+end
+
 ---Write `state` to the sidecar of `session_path`; without a state the sidecar of an earlier save is
 ---removed (the tree was closed this time, and must not come back from an older save).
 ---@param session_path string
@@ -267,7 +320,7 @@ function M.save(session_path, state)
     os.remove(path)
     return false
   end
-  return require("sessions.util.sidecar").write(path, state)
+  return require("sessions.util.sidecar").write(path, numbered(state))
 end
 
 ---@internal
@@ -323,12 +376,11 @@ function M.restore(session_path)
   return M.apply(require("lib.nvim.fs.json").read(sidecar_path(session_path)))
 end
 
----Show the tree as `state` describes it (what `capture` returned, or a sidecar as read from disk:
----it is checked here either way). `sessions.core` calls it right after a save in the middle of work,
----which closed the tree with the other `nofile` buffers.
+---@internal
+---Show the tree of the current tab as `state` describes it; it is checked here.
 ---@param state any
 ---@return boolean applied
-function M.apply(state)
+local function apply_here(state)
   state = checked(state)
   if not state then
     return false
@@ -369,7 +421,6 @@ function M.apply(state)
   if state.open_nodes and type(adapter.set_open_nodes) == "function" then
     local names = vim.tbl_keys(state.open_nodes)
     table.sort(names)
-    restored_names = {}
     for _, name in ipairs(names) do
       -- true also for a view nobody registered yet, with a tree that keeps the ids for it
       local set_ok, kept = pcall(adapter.set_open_nodes, name, state.open_nodes[name])
@@ -393,6 +444,52 @@ function M.apply(state)
     pcall(vim.api.nvim_set_current_win, win)
   end
   return true
+end
+
+---Show the tree (or, with `tabs`, the tree of each tab) as `state` describes it (what `capture` or `capture_tabs`
+---returned, or a sidecar as read from disk: it is checked here either way). The current tab stays current.
+---`sessions.core` calls it right after a save in the middle of work, which closed the trees with the other `nofile`
+---buffers.
+---@param state any
+---@return boolean applied
+function M.apply(state)
+  if type(state) ~= "table" then
+    return false
+  end
+  local tabs = type(state.tabs) == "table" and state.tabs or nil
+  -- what the last restore set is remembered for all tabs of this one together
+  for _, entry in ipairs(tabs or { state }) do
+    if type(entry) == "table" and type(entry.open_nodes) == "table" then
+      restored_names = {}
+      break
+    end
+  end
+  if not tabs then
+    return apply_here(state)
+  end
+  local back = vim.api.nvim_get_current_tabpage()
+  local pages = vim.api.nvim_list_tabpages()
+  local applied = false
+  for i = 1, math.min(#tabs, M.MAX_TABS) do
+    local entry = tabs[i]
+    if type(entry) == "table" then
+      local tab = pages[entry.tab]
+      if type(entry.handle) == "number" then
+        tab = entry.handle
+      end
+      if
+        tab
+        and vim.api.nvim_tabpage_is_valid(tab)
+        and pcall(vim.api.nvim_set_current_tabpage, tab)
+      then
+        applied = apply_here(entry) or applied
+      end
+    end
+  end
+  if vim.api.nvim_tabpage_is_valid(back) then
+    pcall(vim.api.nvim_set_current_tabpage, back)
+  end
+  return applied
 end
 
 ---Remove the sidecar for `session_path` (session deleted).

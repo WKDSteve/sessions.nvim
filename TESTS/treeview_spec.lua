@@ -846,6 +846,72 @@ return function(H)
     H.eq(config.get().restore_tree, false, "fixture: switched off above")
   end
 
+  -- a tree in two tabs ----------------------------------------------------------
+
+  do
+    local core = require("sessions.core")
+    local saved_sessionoptions = vim.o.sessionoptions
+    vim.cmd("silent! tabonly")
+    vim.cmd("silent! only")
+    vim.cmd("silent! %bwipeout!")
+    config.setup({
+      root = root,
+      branch_aware = false,
+      project_aware = false,
+      autosave = false,
+      restore_tree = true,
+    })
+
+    local trees = {} ---@type table<integer, { open: boolean, root: string? }>  by tab number
+    local function here()
+      local n = api.nvim_tabpage_get_number(0)
+      trees[n] = trees[n] or { open = false }
+      return trees[n]
+    end
+    local restore = H.stub("filetree", {
+      adapter = function()
+        return {
+          name = "native",
+          is_open = function()
+            return here().open
+          end,
+          get_root_path = function()
+            return here().root
+          end,
+          set_root = function(path)
+            here().root = vim.fs.normalize(path)
+          end,
+          open_cwd = function()
+            here().open = true
+            return true
+          end,
+        }
+      end,
+      feature = function() end,
+    })
+
+    vim.cmd.edit(vim.fn.fnameescape(a))
+    trees[1] = { open = true, root = proj }
+    vim.cmd("tabedit " .. vim.fn.fnameescape(b))
+    trees[2] = { open = true, root = proj .. "/lua" }
+    vim.cmd("tabedit " .. vim.fn.fnameescape(c))
+    vim.cmd("tabprevious")
+
+    H.ok(core.save("two"))
+    H.eq(api.nvim_tabpage_get_number(0), 2, "the save leaves the active tab")
+
+    trees = {}
+    H.ok(core.load("two"))
+    H.eq(api.nvim_tabpage_get_number(0), 2, "the active tab stays active")
+    H.eq(trees[1] and trees[1].open and trees[1].root, proj, "the tree of the first tab is back")
+    H.eq(trees[2] and trees[2].open and trees[2].root, proj .. "/lua", "and the one of the second")
+    H.falsy(trees[3] and trees[3].open, "a tab without one gets none")
+
+    restore()
+    vim.o.sessionoptions = saved_sessionoptions
+    vim.cmd("silent! tabonly")
+  end
+
   vim.cmd("silent! only")
   vim.cmd("silent! %bwipeout!")
   cleanup()

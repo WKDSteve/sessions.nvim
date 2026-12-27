@@ -1122,7 +1122,7 @@ local function save_session(name, opts, on_tree, on_views)
     return false, dir_err
   end
   -- Before the wipe: the tree buffer is `nofile`, one of the buffers the wipe closes.
-  local tree_state = cfg.restore_tree and require("sessions.treeview").capture() or nil
+  local tree_state = cfg.restore_tree and require("sessions.treeview").capture_tabs() or nil
   -- On the way out two saves follow each other: the autosave, whose wipe closes the tree, then the
   -- snapshot `last`, which finds no tree any more. The snapshot is the editor as it was quit, so it
   -- takes what the autosave saw. Only the very next save may: any other one forgets it.
@@ -1224,6 +1224,7 @@ local function save_session(name, opts, on_tree, on_views)
     require("sessions.state").set_last_loaded(cfg, si.name)
   end
 
+  require("sessions.meta").make_room(si.path)
   if cfg.metadata then
     local branch = git_aware(cfg) and require("sessions.git").current_branch(editor_dir) or nil
     local meta = build_meta(branch, save_cwd)
@@ -1639,6 +1640,7 @@ function M.delete(name)
   if not ok then
     return false, "failed to delete: " .. path
   end
+  require("sessions.meta").make_room(path)
   require("sessions.meta").delete(path)
   require("sessions.buforder").delete(path)
   require("sessions.pins").delete(path)
@@ -1739,6 +1741,8 @@ function M.rename(old_name, new_name)
 
   local was_current = same_session(_current, old_name)
   local ours = our_spellings(old_name)
+  require("sessions.meta").make_room(old_path)
+  require("sessions.meta").make_room(new_path)
   local ok, err = move_session(old_name, new_name, old_path, new_path)
   if not ok then
     return false, "rename failed: " .. tostring(err)

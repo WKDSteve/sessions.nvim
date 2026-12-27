@@ -91,6 +91,53 @@ return function(H)
   legacy("gone.bufs")
   H.ok(core.delete("gone.bufs"), "and deleted")
 
+  -- `x` and `x.<kind>` side by side, with the metadata an earlier version wrote where a side file of `x` lies
+  local json = require("lib.nvim.fs.json")
+  local meta = require("sessions.meta")
+  local function old_meta(name)
+    legacy(name)
+    os.remove(root .. "/." .. name .. ".session-meta")
+    json.write(
+      root .. "/." .. name .. ".json",
+      { saved_at = "2020-01-02T03:04:05Z", cwd = name, buffers = {} }
+    )
+  end
+  local function cwd_of(name)
+    return (meta.read(root .. "/" .. name .. ".vim") or {}).cwd
+  end
+
+  H.ok(core.save("x"))
+  old_meta("x.bufs")
+  H.eq(cwd_of("x.bufs"), "x.bufs", "metadata of the earlier name is still read")
+
+  old_meta("x.bufs")
+  vim.t.bufs = { vim.api.nvim_get_current_buf() }
+  H.ok(core.save("x"))
+  vim.t.bufs = nil
+  H.eq(cwd_of("x.bufs"), "x.bufs", "saving x puts its buffer order over nothing of x.bufs")
+  H.eq(type((json.read(root .. "/.x.bufs.json") or {}).tabs), "table", "and x has its buffer order")
+  H.ok(core.save("x.bufs"))
+  H.eq(
+    type((json.read(root .. "/.x.bufs.json") or {}).tabs),
+    "table",
+    "saving x.bufs leaves it alone"
+  )
+
+  old_meta("x.tree")
+  H.ok(core.rename("x", "y"))
+  H.eq(cwd_of("x.tree"), "x.tree", "renaming x takes no metadata of x.tree with it")
+  H.ok(core.rename("y", "x"))
+
+  old_meta("x.pins")
+  H.ok(core.delete("x"))
+  H.eq(cwd_of("x.pins"), "x.pins", "deleting x removes no metadata of x.pins")
+
+  H.ok(core.save("x"))
+  json.write(root .. "/.x.logviews.json", { views = {} })
+  legacy("x.logviews")
+  H.ok(core.delete("x.logviews"))
+  H.ok(vim.uv.fs_stat(root .. "/.x.logviews.json"), "deleting x.logviews leaves the side file of x")
+
   vim.cmd("silent! %bwipeout!")
   vim.o.sessionoptions = saved_sessionoptions
   cleanup()

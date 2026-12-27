@@ -187,7 +187,8 @@ directory and every folder closed.
 With the own tree of [filetree.nvim](https://github.com/WKDSteve/filetree.nvim)
 (`adapter = "native"`, the one with views) sessions.nvim saves what the tree
 showed to a hidden `.{name}.tree.json` next to the session file and puts it
-back after the load:
+back after the load. Each tab with a tree gets its own back, and the active tab
+stays active (a tab snapshot keeps the one tree of its tab):
 
 | Saved | Restored |
 | --- | --- |

@@ -40,3 +40,8 @@ record: `.{name}.pins.json` (`restore_pinned_buffers`), `.{name}.tree.json`
 (`restore_tree`) and `.{name}.logviews.json` (`restore_logviews`). All of
 them, like the metadata file itself, are moved by `:Session rename` and removed
 by `:Session delete`.
+
+A session an earlier version made as `x.pins` (or `.bufs`, `.tree`, `.logviews`)
+keeps its metadata in `.x.pins.session-meta`, so that it and the session `x` do
+not write over each other. An older `.x.pins.json` with metadata in it is renamed
+when it is next read or written.

@@ -13,6 +13,7 @@ local M = {}
 --- What `sessions.buforder`, `sessions.logviews`, `sessions.pins` and `sessions.treeview` put between the name of a
 --- session and `.json`.
 local SIDE_KINDS = { bufs = true, logviews = true, pins = true, tree = true }
+M.SIDE_KINDS = SIDE_KINDS
 
 ---Why nothing new is saved under `name`, or nil when it is a name like any other.
 ---@param name any
