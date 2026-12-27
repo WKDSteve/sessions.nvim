@@ -83,6 +83,7 @@ which is all the process-free branch resolution ever reads.
 | `portable_names_spec.lua` | `relative_paths` in folders with a space, `%`, `#` or an umlaut in the name, saved there and loaded there |
 | `load_unsaved_spec.lua` | a load with unsaved text in a file of that very session, without 'hidden', and out of a floating window |
 | `rename_spec.lua` | a rename takes the sidecars and the remembered pointer along, or, when any step fails, leaves everything under the old name |
+| `name_case_spec.lua` | delete and rename with another spelling of the name: one session where the file system ignores case, two where it does not |
 | `picker_spec.lua` | what `:SessionLoad` hands a backend and what its actions do: item list, preview text, delete bookkeeping, and the fallback chain when nothing is installed |
 | `health_spec.lua` | the `:checkhealth` report, per dependency present and absent |
 | `keymaps_spec.lua` | the opt-in mappings: what is declared vs. bound, the unmappable names, and the computed which-key prefix |
