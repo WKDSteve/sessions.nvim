@@ -54,6 +54,10 @@ function M.save(name)
   if type(name) ~= "string" or name == "" then
     return false, "layout name required"
   end
+  local refused = require("sessions.util.names").refused(name)
+  if refused then
+    return false, refused
+  end
   local cfg = require("sessions.config").cfg
   local tree = capture(vim.fn.winlayout())
   local path = layout_path(cfg, name)

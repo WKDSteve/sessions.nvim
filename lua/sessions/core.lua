@@ -1188,6 +1188,11 @@ end
 ---@return string[]|nil stale  Buffers dropped because their file no longer exists
 ---@see sessions.layout, sessions.portable, sessions.meta
 function M.save(name, opts)
+  -- A name somebody asked for. The exit saves (`opts`) keep the configured one they always wrote.
+  local refused = not opts and require("sessions.util.names").refused(name)
+  if refused then
+    return false, refused
+  end
   -- The wipe closes the tree with the other `nofile` buffers. On the way out that is the end of it;
   -- after a save in the middle of work the tree comes back as it was, whatever the save itself
   -- returned (an early "no file buffer open" has closed it just the same).
@@ -1250,6 +1255,10 @@ end
 ---@return boolean ok
 ---@return string|nil path_or_err
 function M.save_tab(name)
+  local refused = require("sessions.util.names").refused(name)
+  if refused then
+    return false, refused
+  end
   local cfg = require("sessions.config").cfg
   local dir_ok, dir_err = ensure_dir(cfg.root .. "/.tabs")
   if not dir_ok then
