@@ -553,7 +553,7 @@ local function open_kit()
     end,
     -- <CR> inside the preview: open the file where the preview cursor is, so a
     -- line found by scrolling (or by `/`) is the line you land on.
-    on_preview_submit = function(item, _idx, pos)
+    on_preview_submit = function(item, _, pos)
       open_with("edit", item.path, pos)
     end,
     preview_keys = preview_keys,
@@ -700,7 +700,6 @@ local function open_telescope()
 end
 
 ---@internal
----@return boolean handled
 ---The path behind the tab of an fzf menu line `label<Tab>path`, or nil. The separator was a NUL once, and that
 ---failed twice: LuaJIT ends a pattern at an embedded NUL (`line:match("\0(.*)$")` matched the empty string, so a
 ---pick named no file), and fzf hands the line to the preview command on its command line, which ends at a NUL
@@ -709,7 +708,10 @@ end
 ---@param line string|nil
 ---@return string|nil
 function M._fzf_path(line)
-  local at = type(line) == "string" and line:find("\t", 1, true) or nil
+  if type(line) ~= "string" then
+    return nil
+  end
+  local at = line:find("\t", 1, true)
   local p = at and line:sub(at + 1) or nil
   return p ~= "" and p or nil
 end
@@ -720,7 +722,7 @@ end
 ---there is none, so its pane stayed empty. This one is the builtin file previewer reading the path behind the
 ---tab (and the mark's line). An fzf-lua without the previewer class falls back to `"builtin"`.
 ---Exposed for the spec; not API.
----@param at table<string, { row?: integer, col?: integer }> mark position by path
+---@param at table<string, Sessions.Marks.Pos> mark position by path
 ---@return string|table spec for fzf-lua's `previewer` option
 function M._fzf_previewer(at)
   local ok, builtin = pcall(require, "fzf-lua.previewer.builtin")
@@ -744,13 +746,15 @@ function M._fzf_previewer(at)
   return { _new = ctor, _ctor = ctor }
 end
 
+---@internal
+---@return boolean handled
 local function open_fzf()
   local ok, fzf = pcall(require, "fzf-lua")
   if not ok then
     return false
   end
   local lines = {}
-  local at = {} ---@type table<string, { row?: integer, col?: integer }>
+  local at = {} ---@type table<string, Sessions.Marks.Pos>
   for i, e in ipairs(entries()) do
     lines[i] = ("%s\t%s"):format(e.label, e.path)
     at[e.path] = { row = e.row, col = e.col }

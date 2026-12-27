@@ -1090,7 +1090,7 @@ end
 -- =========================================================
 
 ---@internal
----@param opts? { snapshot?: boolean, autosave?: boolean, file_start?: boolean }  The options of the save
+---@param opts? Sessions.SaveOpts  The options of the save
 ---@return boolean  whether the save is one on the way out of Neovim
 local function is_leaving(opts)
   return vim.v.exiting ~= vim.NIL or (opts ~= nil and (opts.autosave or opts.snapshot) or false)
@@ -1107,7 +1107,7 @@ local exit_log_views = nil
 ---`M.save` without what comes after it. `on_tree` is handed what the tree showed before the wipe
 ---closed it (nil: no tree). `on_views` likewise for casedesk's reading copies.
 ---@param name string|nil
----@param opts? { snapshot?: boolean, autosave?: boolean, file_start?: boolean }
+---@param opts? Sessions.SaveOpts
 ---@param on_tree fun(state: Sessions.TreeState|nil)
 ---@param on_views fun(views: Sessions.LogView[]|nil)
 ---@return boolean ok
@@ -1274,7 +1274,7 @@ local function save_session(name, opts, on_tree, on_views)
 end
 
 ---@param name string|nil  Explicit name; nil = auto-resolve
----@param opts? { snapshot?: boolean, autosave?: boolean, file_start?: boolean }  `snapshot`: write the file (and its sidecars) only -- do not become the current session, do not move the remembered last-loaded pointer, do not run `hooks.on_save`, and skip when no real file buffer is open (see `M.save_last`). `autosave`: the exit autosave; with no real file buffer open it never overwrites an existing session, nor writes the exit-snapshot slot. `file_start`: Neovim was started with a file argument; such an autosave overwrites no session that was not loaded or saved in this Neovim
+---@param opts? Sessions.SaveOpts
 ---@return boolean ok
 ---@return string|nil path_or_err
 ---@return string[]|nil stale  Buffers dropped because their file no longer exists
@@ -1652,7 +1652,7 @@ function M.delete(name)
   require("sessions.treeview").delete(path)
   require("sessions.logviews").delete(path)
   -- Not an error when it fails: a name without a file is passed over by a bare load.
-  if was_remembered then
+  if was_remembered and remembered then
     state.forget(cfg, remembered)
   end
   if was_current then

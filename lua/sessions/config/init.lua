@@ -205,6 +205,7 @@ local function validate_value(value, known, path, found_issues)
     return value
   end
   -- type(known) == "table": a closed set of sub-keys, checked recursively.
+  ---@cast known table<string, any>
   if value == false and ALLOW_FALSE[path] then
     return false
   end

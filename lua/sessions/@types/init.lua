@@ -42,6 +42,11 @@
 ---@field marks_sync? string|string[]|false      `:Session marks defaults sync`
 ---@field marks_debug? string|string[]|false     `:Session marks debug`
 
+---Where a mark stands in its file.
+---@class Sessions.Marks.Pos
+---@field row? integer  1-based
+---@field col? integer  0-based byte column
+
 ---@class Sessions.Marks.Menu
 ---@field ui "auto"|"edit"|"kit"|"snacks"|"telescope"|"fzf"
 ---@field pin_marker string
@@ -138,6 +143,12 @@
 ---@field pulse boolean                  Flash the chip's colour on save/load/autoload
 ---@field pulse_color Sessions.Chip.Color|nil
 ---@field pulse_duration_ms integer|nil
+
+---What `core.save` is told by the saves nobody asked for by name.
+---@class Sessions.SaveOpts
+---@field snapshot? boolean  Write the file (and its sidecars) only: do not become the current session, do not move the remembered last-loaded pointer, do not run `hooks.on_save`, and skip when no real file buffer is open (see `core.save_last`)
+---@field autosave? boolean  The exit autosave: with no real file buffer open it never overwrites an existing session, nor writes the exit-snapshot slot
+---@field file_start? boolean  Neovim was started with a file argument: such an autosave overwrites no session that was not loaded or saved in this Neovim
 
 ---@class Sessions.Info
 ---@field name string

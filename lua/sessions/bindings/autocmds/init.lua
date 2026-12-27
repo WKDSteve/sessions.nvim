@@ -114,7 +114,7 @@ local function started_for_file()
   -- only that one: hence read while the plugin is set up.
   local files = vim.v.argf
   if type(files) ~= "table" then
-    files = fn.argv(-1)
+    files = fn.argv(-1) --[[@as string[] ]]
   end
   for _, file in
     ipairs(files --[[@as string[] ]])

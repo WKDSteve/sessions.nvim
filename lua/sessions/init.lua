@@ -45,10 +45,11 @@ function M.setup(opts)
   -- own tree when there is one. Registering reads nothing; `tree = false` leaves it out.
   pcall(function()
     local integration = require("sessions.integrations.tree")
-    if cfg.tree == false then
+    local tree = cfg.tree
+    if tree == false then
       integration.unregister()
     else
-      integration.register(type(cfg.tree) == "table" and cfg.tree or nil)
+      integration.register(type(tree) == "table" and tree or nil)
     end
   end)
 
