@@ -17,7 +17,9 @@ list`.
 
 `:Session load-tab <name>` opens a **new tab** and restores the snapshot
 into it, leaving every other open tab untouched — unlike `:Session load`,
-which collapses to a single tab.
+which collapses to a single tab. The directory the snapshot was saved in
+becomes that of the new tab (`:tcd`); the other tabs keep theirs, and the
+active session stays the active one.
 
 Auto-naming, `relative_paths`, and `root_remap` all apply the same way
 they do to full sessions, and the `on_save`/`on_load` hooks fire too.

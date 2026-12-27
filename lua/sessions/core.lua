@@ -667,20 +667,40 @@ local function for_load(content, unsaved, path)
 end
 
 ---@internal
+---A tab session is loaded into a tab of its own, and the other tabs stay as they are: what the script would set for
+---the whole editor with `:cd` is set for this tab only. A global `:cd` moved every tab without a directory of its own,
+---and the exit autosave then wrote the workspace over the session of the folder the snapshot came from.
+---@param content string  A session script, as `for_load` leaves it
+---@return string
+local function in_tab(content)
+  return (
+    ("\n" .. content)
+      :gsub("\ncd ", "\ntcd ")
+      :gsub('\nexe "cd " %. escape', '\nexe "tcd " . escape') -- `sesdir`
+      :gsub("\ncall nvim_set_current_dir%(", "\ntcd . | call chdir(") -- a `$NAME` folder, see `for_load`
+      :sub(2)
+  )
+end
+
+---@internal
 ---Source the session script `source`; `path` is the stored session it is (a copy of): what the script derives from its
 ---own name (`<sfile>`) is that of the stored file.
 ---@param source string
 ---@param path string
 ---@param unsaved boolean  Whether there are unsaved buffers
+---@param tab_only? boolean  A tab session: its directory is that of the current tab, see `in_tab`
 ---@return boolean ok
 ---@return string|nil err
 ---@return string|nil folder  The folder the session belongs to, when it names one
-local function source_session(source, path, unsaved)
+local function source_session(source, path, unsaved, tab_only)
   local stored = require("lib.nvim.fs.read")(source)
   if not stored then
     return source_file(source)
   end
   local content, env, folder = for_load(stored, unsaved, path)
+  if tab_only then
+    content = in_tab(content)
+  end
   if content == stored then
     local ok, err = source_file(source)
     return ok, err, folder
@@ -1413,6 +1433,9 @@ function M.load_tab(name)
 
   apply_sessionoptions()
   local load_cwd = fn.getcwd()
+  -- The `:tcd` of the new tab raises `DirChanged`, which forgets the active session. A tab snapshot is no other
+  -- workspace: the one that was active stays.
+  local active, custom = _current, _current_custom
   _loading = true
   local ok, err = pcall(function()
     vim.cmd("tabnew")
@@ -1423,7 +1446,7 @@ function M.load_tab(name)
         require("sessions.portable").prepare_for_load(path, load_cwd, cfg.root_remap)
     end
 
-    local sourced, source_err = source_session(source_path, path, false)
+    local sourced, source_err = source_session(source_path, path, false, true)
     if is_temp then
       os.remove(source_path)
     end
@@ -1436,8 +1459,10 @@ function M.load_tab(name)
     pcall(function()
       vim.cmd("tabclose")
     end)
+    _current, _current_custom = active, custom
     return false, err
   end
+  _current, _current_custom = active, custom
 
   -- Scoped to this tab: unlike M.load, load_tab promises every other tab
   -- stays untouched, so a stale buffer still shown in one of them must be
