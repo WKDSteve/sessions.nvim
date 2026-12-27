@@ -26,6 +26,10 @@ standalone `:LastSession` convenience command.
 | `:SessionLoad` | Open a session picker with live preview (Snacks.picker or Telescope) — see [Picker Integration](picker.md) |
 | `:Session marks …` | The mark list — an ordered set of files jumped to by number, with pins and defaults; `add`, `remove`, `pin`, `unpin`, `defaults sync\|reset`, `select <n>`, `preview <n>`, `menu [kind]`, `list`, `debug`, `import-harpoon`. Off unless `marks.enable = true`; see [Marks](marks.md) |
 
+A name is a file name. On Windows one with a `:` in it is refused by `save`,
+`save-tab` and `save-layout`: the file system would write it into a hidden
+data stream, and no list would show it.
+
 ## Stale sessions
 
 A session saved with `branch_aware`/`project_aware` on records the branch
