@@ -190,8 +190,12 @@ function M.branch_exists(cwd, branch)
   if type(cwd) ~= "string" or cwd == "" or type(branch) ~= "string" or branch == "" then
     return false
   end
+  local uv = vim.uv or vim.loop
+  local gone = require("sessions.util.gone")
   if vim.fn.isdirectory(cwd) == 0 then
-    return false -- the directory itself is gone
+    -- The directory itself is gone, or only out of reach (its drive is not connected): then nothing says that the
+    -- branch is, and `delete-stale` must not offer the session.
+    return uv.fs_stat(cwd) == nil and not gone(cwd)
   end
   local dotgit = find_gitdir(cwd)
   if not dotgit then
@@ -203,7 +207,6 @@ function M.branch_exists(cwd, branch)
     return true
   end
 
-  local uv = vim.uv or vim.loop
   -- A linked worktree has its own HEAD, but its branches live in the main repository, which
   -- `commondir` names (relative to the worktree's git directory).
   local ok_common, common = pcall(vim.fn.readfile, dotgit .. "/commondir", "", 1)
@@ -211,6 +214,10 @@ function M.branch_exists(cwd, branch)
     local dir = common[1]
     local absolute = dir:match("^[/\\]") or dir:match("^%a:")
     dotgit = absolute and dir or (dotgit .. "/" .. dir)
+  end
+  -- The main repository of a worktree (or the git directory a `.git` file names) on a drive that is not connected.
+  if not uv.fs_stat(dotgit) and not gone(dotgit) then
+    return true
   end
   -- The reftable format keeps the branches in a binary table only git reads: not gone, as far as can be told here.
   if uv.fs_stat(dotgit .. "/reftable") then

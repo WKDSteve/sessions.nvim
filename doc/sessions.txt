@@ -326,8 +326,9 @@ command.
 
 :Session stale                                             *:Session-stale*
     List saved sessions whose recorded branch no longer exists (a recorded
-    directory that is gone, or no longer in a repository, counts too; the
-    `last` snapshot and reftable repositories are never listed).
+    directory that is gone, or no longer in a repository, counts too; one on a
+    drive that is not connected, the `last` snapshot and reftable repositories
+    are never listed).
 
 :Session delete-stale                               *:Session-delete-stale*
     Delete every session |:Session-stale| lists, after one confirm.

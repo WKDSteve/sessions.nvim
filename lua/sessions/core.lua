@@ -775,21 +775,6 @@ local function is_address(bufnr, name)
 end
 
 ---@internal
----Whether there is no file `path`. One that cannot be asked about right now (a network mount that does not answer, a
----folder without permission) is not gone: its buffers would be closed and drop out of the session for good.
----Windows says ENOENT as well when the whole drive is missing (a stick, a mapped share that is not connected).
----@param path string
----@return boolean
-local function is_gone(path)
-  local stat, _, code = uv.fs_stat(path)
-  if stat ~= nil or (code ~= "ENOENT" and code ~= "ENOTDIR") then
-    return false
-  end
-  local drive = fn.has("win32") == 1 and path:match("^%a:")
-  return not drive or uv.fs_stat(drive .. "/") ~= nil
-end
-
----@internal
 ---Force-delete any listed, unmodified buffer whose backing file no longer
 ---exists on disk -- deleted or moved outside Neovim since the buffer was
 ---opened. Run before a save so the session file is never written pointing
@@ -803,6 +788,8 @@ end
 ---@param scope_tab? integer  Restrict to buffers not shown outside this tabpage (M.load_tab's "leave every other tab untouched" promise); omit for the global sweep save/load use.
 ---@return string[] removed  Names (paths) of the buffers that were wiped
 local function wipe_stale(scope_tab)
+  -- A file that is only out of reach keeps its buffer: closed, it would drop out of the session for good.
+  local is_gone = require("sessions.util.gone")
   local removed = {}
   local bufs = api.nvim_list_bufs()
   for i = 1, #bufs do
