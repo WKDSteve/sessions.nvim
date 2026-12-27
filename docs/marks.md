@@ -240,3 +240,8 @@ path: the other entries stay in the list. One that cannot be read or copied is
 not written over. `:Session marks defaults reset` changes nothing while
 `pins.json` cannot be read or holds anything but paths: the list would lose
 the marks of the pins it does not see.
+
+A change that does not get to disk is reported as such, not as done. The edit
+menu then stays modified, and `<CR>` leaves it open: what was typed in it can
+be saved again with `:w`. A first run that cannot write the list is not
+counted: the next start seeds it again.

@@ -256,9 +256,10 @@ end
 ---list is asked about first, so `done(items, left)` may run after this
 ---returns (at once when nothing is asked); it runs once, and not at all when
 ---the buffer is gone or an earlier apply() of it is still waiting for its
----answer. `left`: a question was dismissed instead of answered.
+---answer. `left`: a question was dismissed instead of answered. `written`:
+---false when the store could not be written; the buffer stays modified then.
 ---@param buf integer
----@param done? fun(items: table[], left: boolean)
+---@param done? fun(items: table[], left: boolean, written: boolean)
 local function apply(buf, done)
   if PENDING[buf] or not vim.api.nvim_buf_is_valid(buf) then
     return
@@ -271,7 +272,7 @@ local function apply(buf, done)
   -- Looked at and left: writing the lines back would undo what another Neovim did to the list meanwhile.
   if not vim.bo[buf].modified then
     if done then
-      done(stored(), false)
+      done(stored(), false, true)
     end
     return
   end
@@ -309,13 +310,16 @@ local function apply(buf, done)
       local at = vim.api.nvim_buf_line_count(buf)
       vim.api.nvim_buf_set_lines(buf, at, at, false, kept)
     end
-    local items = marks.in_scope(scope, marks.set_paths, out)
-    SHOWN[buf] = alive and keys_of(items) or nil
-    if untouched then
-      vim.bo[buf].modified = false
+    local items, written = marks.in_scope(scope, marks.set_paths, out)
+    -- not written: the list on disk is still the one the menu showed before
+    if written then
+      SHOWN[buf] = alive and keys_of(items) or nil
+      if untouched then
+        vim.bo[buf].modified = false
+      end
     end
     if done then
-      done(items, left)
+      done(items, left, written)
     end
   end)
   if not ok then
@@ -398,8 +402,10 @@ function M.open_edit()
     group = group,
     buffer = buf,
     callback = function()
-      apply(buf, function()
-        notify().info("marks saved")
+      apply(buf, function(_, _, written)
+        if written then
+          notify().info("marks saved")
+        end
       end)
     end,
   })
@@ -424,7 +430,11 @@ function M.open_edit()
   -- under the cursor would be opened over that.
   local function open_line(cmd)
     local line = vim.trim(vim.api.nvim_get_current_line())
-    apply(buf, function(_, left)
+    apply(buf, function(_, left, written)
+      -- the menu stays: what was typed in it is nowhere else
+      if not written then
+        return
+      end
       close()
       if line == "" then
         return

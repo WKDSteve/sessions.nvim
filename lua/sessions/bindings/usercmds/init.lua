@@ -585,8 +585,12 @@ function M.enable()
         desc = "Append every missing default and pin; the rest stays",
         run = function()
           if marks_enabled() then
-            local added = require("sessions.marks").defaults_sync()
-            n().info(("marks: %d default(s) added"):format(added))
+            local added, err = require("sessions.marks").defaults_sync()
+            if err then
+              n().warn("marks defaults sync: " .. err)
+            else
+              n().info(("marks: %d default(s) added"):format(added))
+            end
           end
         end,
       },
