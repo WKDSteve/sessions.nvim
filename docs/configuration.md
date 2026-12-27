@@ -78,9 +78,10 @@ require("sessions").setup({
   -- Persist per-tabpage tab-pin state (ui.nvim's tabline pinned-buffer
   -- list, `vim.t.ui_pinned`) -- that module does not persist it itself.
   -- Same shape as restore_buffer_order above (`.{name}.pins.json` sidecar,
-  -- no-op without ui.nvim), and restored right after it: pin restore
-  -- needs the buffer-order restore's final, stable bufnr mapping for the
-  -- tab, not the one :mksession alone left behind.
+  -- no-op without ui.nvim, which leaves a saved one alone), and restored
+  -- right after it: pin restore needs the buffer-order restore's final,
+  -- stable bufnr mapping for the tab, not the one :mksession alone left
+  -- behind.
   restore_pinned_buffers = true,
 
   -- Persist what the file tree showed: its root, the view on screen (files,

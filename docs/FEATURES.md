@@ -171,7 +171,8 @@ sessions.nvim captures each tabpage's pinned-buffer paths (via `ui.nvim`'s
 same shape as the buffer-order sidecar above — a saved path with no live
 buffer in that tab is dropped. Restored right after buffer order, since pin
 restore needs that restore's final, stable bufnr mapping for the tab. A
-complete no-op — and writes no sidecar — without `ui.nvim` installed.
+complete no-op without `ui.nvim` installed: nothing is read or written, and a
+sidecar from an earlier save stays for when it is back.
 
 - **Module:** `lua/sessions/pins.lua`
 - **Config:** `opts.restore_pinned_buffers` (default `true`)
