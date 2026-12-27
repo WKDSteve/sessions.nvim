@@ -630,6 +630,22 @@ local function exists_as_written(path, base)
 end
 
 ---@internal
+---A script of `:mksession` ends by sourcing `<its name>x.vim`, when there is one. Beside the session `fo` that is the
+---session `fox`, which was then loaded on top of it. The block is taken out: a session never runs a second file.
+---@param content string
+---@return string
+local function without_extra(content)
+  return (
+    ("\n" .. content)
+      :gsub(
+        '\nlet s:sx = expand%("<sfile>:p:r"%)%."x%.vim"\r?\nif filereadable%(s:sx%)\r?\n[^\n]*\nendif\r?',
+        ""
+      )
+      :sub(2)
+  )
+end
+
+---@internal
 ---What must not stand in a script as `:mksession` wrote it. Both are changed in a copy; the stored file stays as it is.
 ---
 --- * `balt <file>` in the window that shows this very file has nothing to do, but with unsaved changes in the file it
@@ -649,6 +665,7 @@ end
 ---@return table<string, string> env  The variables the script needs
 ---@return string|nil folder  The folder the session belongs to, when it names one
 local function for_load(content, unsaved, path)
+  content = without_extra(content)
   local env, count, folder = {}, 0, nil
   local windows = fn.has("win32") == 1
   local marked = content:sub(1, #DOLLAR_IS_NAME) == DOLLAR_IS_NAME
@@ -690,11 +707,6 @@ local function for_load(content, unsaved, path)
       folder = fn.fnamemodify(path, ":p:h")
       base = folder
       return folder:find("$", 1, true) and CHDIR["cd "]:format(by_value(folder)) or nil
-    end
-    if line:find('^%s*exe "source " %. fnameescape%(s:sx%)') then
-      local extra = fn.fnamemodify(path, ":p:r") .. "x.vim"
-      local named = extra:find("$", 1, true) and uv.fs_stat(extra)
-      return named and untouched("source", by_value(extra)) or nil
     end
     local head, name, tail = split_path(line)
     if not head then
@@ -759,9 +771,9 @@ end
 ---@return string|nil err
 ---@return string|nil folder  The folder the session belongs to, when it names one
 local function source_session(source, path, unsaved, tab_only)
-  local stored = require("lib.nvim.fs.read")(source)
+  local stored, read_err = require("lib.nvim.fs.read")(source)
   if not stored then
-    return source_file(source)
+    return false, "could not read the session: " .. tostring(read_err)
   end
   local content, env, folder = for_load(stored, unsaved, path)
   if tab_only then
@@ -771,13 +783,15 @@ local function source_session(source, path, unsaved, tab_only)
     local ok, err = source_file(source)
     return ok, err, folder
   end
-  -- `v:this_session`, the `cd` of `sesdir` and the `x.vim` beside the session: all of the stored file, not of the copy.
+  -- `v:this_session` and the `cd` of `sesdir`: of the stored file, not of the copy.
   content = content:gsub('expand%("<sfile>([:%a]*)"%)', function(mods)
     return fn.string(fn.fnamemodify(path, mods))
   end)
   local copy = fn.tempname() .. ".vim"
-  if not require("lib.nvim.fs.write.atomic")(copy, content) then
-    return source_file(source)
+  local copied, copy_err = require("lib.nvim.fs.write.atomic")(copy, content)
+  if not copied then
+    -- not the stored file instead: it would run what was taken out
+    return false, "could not prepare the session: " .. tostring(copy_err)
   end
   for name, value in pairs(env) do
     vim.env[name] = value
@@ -935,7 +949,10 @@ local function write_session(path, cwd)
     content, err = require("lib.nvim.fs.read")(tmp)
     ok = content ~= nil
     if content then
-      ok, err = require("lib.nvim.fs.write.atomic")(path, mark_dollars(buffers_by_number(content)))
+      ok, err = require("lib.nvim.fs.write.atomic")(
+        path,
+        mark_dollars(buffers_by_number(without_extra(content)))
+      )
     end
   end
   pcall(uv.fs_unlink, tmp)
