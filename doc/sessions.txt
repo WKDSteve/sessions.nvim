@@ -310,6 +310,10 @@ command.
     pins, tree and the remembered last-loaded name. When a step fails,
     everything stays under the old name.
 
+    Where the file system ignores case (Windows, macOS by default), `Foo`
+    and `foo` are one session: deleting or renaming either spelling takes
+    the active session along, and a rename may change the case only.
+
 :Session list                                                *:Session-list*
     Print all saved sessions, annotated with the active session (*), save
     timestamp, and branch name from metadata when available.

@@ -204,6 +204,36 @@ local function set_current(name)
 end
 
 ---@internal
+---Whether `a` and `b` name one session: the same name, or, where the file system ignores case (Windows, macOS by
+---default), another spelling of it. Another spelling is told by the file, so ask before it is moved or removed.
+---@param a string|nil
+---@param b string
+---@return boolean
+local function same_session(a, b)
+  if a == nil or a == b then
+    return a == b
+  end
+  local root = require("sessions.config").cfg.root
+  local mutate = require("lib.nvim.cross.fs.mutate")
+  -- an older lib.nvim cannot tell: the names are compared as they are
+  return mutate.is_respelling ~= nil
+    and mutate.is_respelling(root .. "/" .. a .. ".vim", root .. "/" .. b .. ".vim")
+end
+
+---@internal
+---@param name string
+---@return string[]  the spellings under which `_ours` knows the session `name`
+local function our_spellings(name)
+  local out = {}
+  for other in pairs(_ours) do
+    if same_session(other, name) then
+      out[#out + 1] = other
+    end
+  end
+  return out
+end
+
+---@internal
 ---@param name string|nil
 ---@param use_auto_resolve boolean|nil
 ---@param prefer_current boolean|nil  Save only: consult `_current` before re-deriving from project/branch. Default true; `M.save_tab` passes `false` -- tab snapshots are a separate namespace from the full-session `_current` tracks (see that function's own doc comment).
@@ -1511,6 +1541,12 @@ function M.delete(name)
   if fn.filereadable(path) == 0 then
     return false, "session not found: " .. name
   end
+  -- All asked while the file is there, see `same_session`.
+  local state = require("sessions.state")
+  local remembered = state.read(cfg).last_loaded
+  local was_remembered = same_session(remembered, name)
+  local was_current = same_session(_current, name)
+  local ours = our_spellings(name)
   local ok = os.remove(path)
   if not ok then
     return false, "failed to delete: " .. path
@@ -1521,11 +1557,15 @@ function M.delete(name)
   require("sessions.treeview").delete(path)
   require("sessions.logviews").delete(path)
   -- Not an error when it fails: a name without a file is passed over by a bare load.
-  require("sessions.state").forget(cfg, name)
-  if _current == name then
+  if was_remembered then
+    state.forget(cfg, remembered)
+  end
+  if was_current then
     _current = nil
   end
-  _ours[name] = nil
+  for _, other in ipairs(ours) do
+    _ours[other] = nil
+  end
   announce_file("SessionsDeletePost", { name = name, path = path })
   return true, path
 end
@@ -1558,6 +1598,7 @@ local function move_session(old_name, new_name, old_path, new_path)
     moves[#moves + 1] = require(module).rename
   end
 
+  local pointed = same_session(require("sessions.state").read(cfg).last_loaded, old_name)
   local done, ok, err = 0, true, nil
   for i, move in ipairs(moves) do
     ok, err = move(old_path, new_path)
@@ -1566,7 +1607,7 @@ local function move_session(old_name, new_name, old_path, new_path)
     end
     done = i
   end
-  if ok and require("sessions.state").read(cfg).last_loaded == old_name then
+  if ok and pointed then
     ok, err = require("sessions.state").set_last_loaded(cfg, new_name)
     if not ok then
       err = "the remembered session could not be updated: " .. tostring(err)
@@ -1597,20 +1638,27 @@ function M.rename(old_name, new_name)
   if fn.filereadable(old_path) == 0 then
     return false, "session not found: " .. old_name
   end
-  if fn.filereadable(new_path) == 1 then
+  -- A new spelling of the name is not another session in the way.
+  local respelled = old_name ~= new_name and same_session(old_name, new_name)
+  if fn.filereadable(new_path) == 1 and not respelled then
     return false, "session already exists: " .. new_name
   end
 
+  local was_current = same_session(_current, old_name)
+  local ours = our_spellings(old_name)
   local ok, err = move_session(old_name, new_name, old_path, new_path)
   if not ok then
     return false, "rename failed: " .. tostring(err)
   end
-  if _current == old_name then
+  if was_current then
     local dirty = _dirty
     set_current(new_name)
     _dirty = dirty
   end
-  _ours[new_name], _ours[old_name] = _ours[old_name], nil
+  for _, other in ipairs(ours) do
+    _ours[other] = nil
+  end
+  _ours[new_name] = ours[1] and true or nil
   announce_file("SessionsRenamePost", {
     old_name = old_name,
     old_path = old_path,
