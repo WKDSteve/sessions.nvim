@@ -28,7 +28,10 @@ return function(H)
       delete = record("delete"),
       rename = record("rename"),
       save_tab = record("save_tab", "path"),
-      list = empty,
+      list = function()
+        calls[#calls + 1] = "list"
+        return {}
+      end,
       list_tabs = empty,
       current = nothing,
     }),
@@ -39,6 +42,7 @@ return function(H)
       end,
       refresh = nothing,
       pulse = nothing,
+      toggle = record("chip_toggle"),
     }),
     H.stub("sessions.util.notify", {
       create_titled = function()
@@ -81,6 +85,22 @@ return function(H)
       local cmd = r.cmd:format("my set")
       local got = table.concat(run(cmd), " ; ")
       if got ~= "" and got ~= r.call:format("my set") then
+        failures[#failures + 1] = (":%s ran %s"):format(cmd, got)
+      end
+    end
+
+    -- Surplus words where no argument takes them: refused, nothing runs. `rename` has two
+    -- arguments, so an old name with a blank must not rename "my" to "set".
+    H.eq(table.concat(run("Session delete-stale"), " ; "), "list", "control: delete-stale")
+    for _, cmd in ipairs({
+      "Session save-timestamp now",
+      "Session delete-stale now",
+      "Session chip-toggle now",
+      "Session rename my set neu",
+      "Session rename alpha my set",
+    }) do
+      local got = table.concat(run(cmd), " ; ")
+      if got ~= "" then
         failures[#failures + 1] = (":%s ran %s"):format(cmd, got)
       end
     end

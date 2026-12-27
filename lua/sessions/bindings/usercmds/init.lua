@@ -196,11 +196,16 @@ end
 function M.enable()
   composer.verb("Session", {
     desc = "Session save/load/manage",
+    -- A word no argument takes is refused instead of dropped: `delete my set` must never
+    -- delete "my". A name or path that is the only argument is `greedy`; `rename` has two,
+    -- so it refuses and shows the escaped form.
+    strict = true,
     routes = {
       {
         path = { "save" },
         args = {
           {
+            greedy = true,
             name = "name",
             type = "SESSION",
             optional = true,
@@ -225,6 +230,7 @@ function M.enable()
         path = { "load" },
         args = {
           {
+            greedy = true,
             name = "name",
             type = "SESSION",
             optional = true,
@@ -239,7 +245,7 @@ function M.enable()
 
       {
         path = { "delete" },
-        args = { { name = "name", type = "SESSION" } },
+        args = { { greedy = true, name = "name", type = "SESSION" } },
         desc = "Delete a session by name",
         run = function(ctx)
           local ok, res = require("sessions.core").delete(ctx.args.name)
@@ -378,6 +384,7 @@ function M.enable()
         path = { "toggle-track" },
         args = {
           {
+            greedy = true,
             name = "name",
             type = "SESSION",
             optional = true,
@@ -396,6 +403,7 @@ function M.enable()
         path = { "save-tab" },
         args = {
           {
+            greedy = true,
             name = "name",
             type = "TAB_SESSION",
             optional = true,
@@ -416,7 +424,12 @@ function M.enable()
       {
         path = { "load-tab" },
         args = {
-          { name = "name", type = "TAB_SESSION", desc = "Tab session to open in a new tab" },
+          {
+            greedy = true,
+            name = "name",
+            type = "TAB_SESSION",
+            desc = "Tab session to open in a new tab",
+          },
         },
         desc = "Load a tab session into a new tab: :Session load-tab <name>",
         run = function(ctx)
@@ -437,7 +450,14 @@ function M.enable()
       -- buffers are currently open (not tied to specific files).
       {
         path = { "save-layout" },
-        args = { { name = "name", type = "LAYOUT", desc = "Name to save the window layout under" } },
+        args = {
+          {
+            greedy = true,
+            name = "name",
+            type = "LAYOUT",
+            desc = "Name to save the window layout under",
+          },
+        },
         desc = "Save the current window-split layout: :Session save-layout <name>",
         run = function(ctx)
           local ok, res = require("sessions.layout").save(ctx.args.name)
@@ -452,7 +472,12 @@ function M.enable()
       {
         path = { "load-layout" },
         args = {
-          { name = "name", type = "LAYOUT", desc = "Saved layout to rebuild the windows from" },
+          {
+            greedy = true,
+            name = "name",
+            type = "LAYOUT",
+            desc = "Saved layout to rebuild the windows from",
+          },
         },
         desc = "Restore a window-split layout: :Session load-layout <name>",
         run = function(ctx)
@@ -489,7 +514,7 @@ function M.enable()
       },
       {
         path = { "marks", "add" },
-        args = { { name = "path", type = "FILE", optional = true } },
+        args = { { greedy = true, name = "path", type = "FILE", optional = true } },
         flags = {
           {
             name = "front",
@@ -524,7 +549,7 @@ function M.enable()
       },
       {
         path = { "marks", "remove" },
-        args = { { name = "path", type = "FILE", optional = true } },
+        args = { { greedy = true, name = "path", type = "FILE", optional = true } },
         desc = "Remove a file from the list (default: current buffer)",
         run = function(ctx)
           if not marks_enabled() then
@@ -540,7 +565,7 @@ function M.enable()
       },
       {
         path = { "marks", "pin" },
-        args = { { name = "path", type = "FILE", optional = true } },
+        args = { { greedy = true, name = "path", type = "FILE", optional = true } },
         flags = {
           {
             name = "front",
@@ -566,7 +591,7 @@ function M.enable()
       },
       {
         path = { "marks", "unpin" },
-        args = { { name = "path", type = "FILE", optional = true } },
+        args = { { greedy = true, name = "path", type = "FILE", optional = true } },
         desc = "Stop treating a file as a default (the list entry stays)",
         run = function(ctx)
           if not marks_enabled() then
@@ -665,6 +690,7 @@ function M.enable()
         path = { "marks", "import-harpoon" },
         args = {
           {
+            greedy = true,
             name = "bucket",
             type = "STRING",
             optional = true,
