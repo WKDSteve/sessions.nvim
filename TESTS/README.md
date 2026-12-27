@@ -77,6 +77,7 @@ which is all the process-free branch resolution ever reads.
 | `save_tab_tabs_spec.lua` | `save-tab` leaves the other tabs as they are, keeps their files out of the tab session, and shows the tree and reading copies of its own tab again (filetree.nvim and casedesk.nvim are fakes) |
 | `marks_context_scope_spec.lua` | with `marks.scope = "project"` a cursor position goes to the list of the project it was taken in, whatever tab or directory the debounced write runs in |
 | `quit_tab_dir_spec.lua` | quitting from a tab or window with a directory of its own (`load-tab`, `:tcd`, `:lcd`) writes the session of the editor's directory, with its branch and `relative_paths`; a save by hand still goes by the tab |
+| `side_names_spec.lua` | `save` and `rename` refuse a new name that collides with a side file (`x.pins` and the pins of `x`) or holds `:` on Windows; a session that has such a name stays usable |
 | `half_loaded_spec.lua` | a load that raises half-way: the exit saves write the rest of it over no session |
 | `load_errors_spec.lua` | a load that fails says so, from the autoload and from both picker backends |
 | `window_dir_spec.lua` | walking through windows with a directory of their own does not forget the active session |

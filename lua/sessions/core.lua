@@ -1263,9 +1263,19 @@ end
 ---@see sessions.layout, sessions.portable, sessions.meta
 function M.save(name, opts)
   -- A name somebody asked for. The exit saves (`opts`) keep the configured one they always wrote.
-  local refused = not opts and require("sessions.util.names").refused(name)
-  if refused then
-    return false, refused
+  if not opts then
+    local names = require("sessions.util.names")
+    local refused = names.refused(name)
+    -- only a new one: a session an earlier version made under such a name is saved as before
+    local taken = not refused and names.side_file(name)
+    if
+      taken and fn.filereadable(require("sessions.config").cfg.root .. "/" .. name .. ".vim") == 0
+    then
+      refused = taken
+    end
+    if refused then
+      return false, refused
+    end
   end
   -- The wipe closes the tree with the other `nofile` buffers. On the way out that is the end of it;
   -- after a save in the middle of work the tree comes back as it was, whatever the save itself
@@ -1701,6 +1711,11 @@ function M.rename(old_name, new_name)
   end
   -- A new spelling of the name is not another session in the way.
   local respelled = old_name ~= new_name and same_session(old_name, new_name)
+  local names = require("sessions.util.names")
+  local refused = names.refused(new_name) or (not respelled and names.side_file(new_name))
+  if refused then
+    return false, refused
+  end
   if fn.filereadable(new_path) == 1 and not respelled then
     return false, "session already exists: " .. new_name
   end

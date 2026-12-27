@@ -291,7 +291,9 @@ command.
     from project root and/or git branch (see |sessions-naming|).
 
     A name is a file name: on Windows one with a `:` in it is refused here and
-    by `save-tab` and `save-layout`.
+    by `rename`, `save-tab` and `save-layout`. A new name ending in `.bufs`,
+    `.logviews`, `.pins` or `.tree` is refused by `save` and `rename`: it is a
+    side file of another session. A session that has such a name stays usable.
 
 :Session save-timestamp                            *:Session-save-timestamp*
     Save a snapshot with a timestamp suffix (e.g. `sess-20251231-120000`).

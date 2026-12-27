@@ -31,8 +31,14 @@ are one session: `delete` and `rename` take the active and the remembered
 session along under either spelling, and `rename foo Foo` changes the case.
 
 A name is a file name. On Windows one with a `:` in it is refused by `save`,
-`save-tab` and `save-layout`: the file system would write it into a hidden
-data stream, and no list would show it.
+`rename`, `save-tab` and `save-layout`: the file system would write it into a
+hidden data stream, and no list would show it.
+
+`save` and `rename` also refuse a new name that ends in `.bufs`, `.logviews`,
+`.pins` or `.tree`: the metadata of a session `x.pins` is `.x.pins.json`, the
+file of the pinned buffers of the session `x`. A session that already has such
+a name is loaded, saved, renamed and deleted as before; renaming it to another
+name ends the collision.
 
 ## Stale sessions
 
