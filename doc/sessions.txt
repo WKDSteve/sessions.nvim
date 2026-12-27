@@ -433,7 +433,12 @@ require("sessions").current()                           -> string|nil
       return name and (" " .. name) or ""
 <
 
-require("sessions").metadata(name)                      -> Sessions.Meta|nil
+require("sessions.statusline").component(opts?)         -> string
+    Ready-made component: `icon`, the active session name and `dirty_icon`
+    while it has unsaved changes; `empty` without an active session. Options
+    with their defaults: `icon = ""`, `dirty_icon = " *"`, `empty = ""`.
+
+require("sessions").metadata(name)                     -> Sessions.Meta|nil
     Return the metadata table for a saved session, or nil if no metadata
     file exists. Metadata structure:
       { saved_at = "2025-12-31T12:00:00Z", cwd = "/path/to/project",
