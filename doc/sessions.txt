@@ -187,6 +187,8 @@ Default values (pass to setup(opts)): >lua
     --             each other's autosave.
     --   "name" -- pin autosave to this one fixed name regardless of project.
     --   false  -- no autosave despite autosave = true.
+    -- On exit the folder is that of the editor (|:cd|), not one the current
+    -- tab or window has for itself (|:tcd|, |:lcd|).
     -- Started for a file (`nvim README`), Neovim overwrites no existing
     -- session on exit, unless it was loaded or saved in that Neovim.
     autosave_name = true,

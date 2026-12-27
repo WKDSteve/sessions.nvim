@@ -237,9 +237,10 @@ end
 ---@param name string|nil
 ---@param use_auto_resolve boolean|nil
 ---@param prefer_current boolean|nil  Save only: consult `_current` before re-deriving from project/branch. Default true; `M.save_tab` passes `false` -- tab snapshots are a separate namespace from the full-session `_current` tracks (see that function's own doc comment).
+---@param from string|nil  Save only: the folder the name is taken from; the working directory without it
 ---@return Sessions.Info
 ---@see sessions.git, sessions.state
-local function resolve(name, use_auto_resolve, prefer_current)
+local function resolve(name, use_auto_resolve, prefer_current, from)
   local cfg = require("sessions.config").cfg
   local n
   if type(name) == "string" and name ~= "" then
@@ -265,7 +266,7 @@ local function resolve(name, use_auto_resolve, prefer_current)
       current = nil
     end
     n = (prefer_current ~= false and current)
-      or (git_aware(cfg) and require("sessions.git").resolve_name(cfg) or cfg.default_name)
+      or (git_aware(cfg) and require("sessions.git").resolve_name(cfg, from) or cfg.default_name)
   else
     -- Load with no explicit name (bare `:Session load`, autoload). Two
     -- candidates, in priority order:
@@ -1006,9 +1007,11 @@ local function announce_file(event, data)
 end
 
 ---@internal
+---@param branch string|nil
+---@param cwd string  The folder the session belongs to
 ---@return Sessions.Meta
 ---@see sessions.meta
-local function build_meta(branch)
+local function build_meta(branch, cwd)
   local buffers = {}
   for _, b in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(b) then
@@ -1020,7 +1023,7 @@ local function build_meta(branch)
   end
   return {
     saved_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-    cwd = fn.getcwd(),
+    cwd = cwd,
     branch = branch,
     buffers = buffers,
   }
@@ -1131,7 +1134,12 @@ local function save_session(name, opts, on_tree, on_views)
     return false, "no file buffer open"
   end
 
-  local si = resolve(name, true) -- save: auto-resolve a project/branch name when unnamed
+  -- The folder an exit save belongs to is the editor's, not that of the tab or window one happens to quit in (`:tcd`
+  -- of a `load-tab`, `:lcd`): named after that one, it wrote over the session of a folder nobody had loaded. A save by
+  -- hand is meant for where one is.
+  local editor_dir = opts and (opts.autosave or opts.snapshot) and fn.getcwd(-1, -1) or nil
+
+  local si = resolve(name, true, nil, editor_dir) -- save: auto-resolve a project/branch name when unnamed
 
   -- An empty `nvim` in a project, quit, must not replace that project's session
   -- with an empty one. Outside any project the auto-resolved name IS
@@ -1180,7 +1188,7 @@ local function save_session(name, opts, on_tree, on_views)
       ("the load of '%s' ended in another folder, nothing is saved over a session"):format(_strayed)
   end
 
-  local save_cwd = fn.getcwd()
+  local save_cwd = editor_dir or fn.getcwd()
   local ok, err = write_session(si.path, save_cwd)
   if not ok then
     return false, err
@@ -1200,8 +1208,9 @@ local function save_session(name, opts, on_tree, on_views)
   end
 
   if cfg.metadata then
-    local branch = git_aware(cfg) and require("sessions.git").current_branch() or nil
-    local meta_ok, meta_err = require("sessions.meta").write(si.path, build_meta(branch))
+    local branch = git_aware(cfg) and require("sessions.git").current_branch(editor_dir) or nil
+    local meta = build_meta(branch, save_cwd)
+    local meta_ok, meta_err = require("sessions.meta").write(si.path, meta)
     if not meta_ok then
       warn_sidecar("metadata", meta_err)
     end
