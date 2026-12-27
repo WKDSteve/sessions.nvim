@@ -344,7 +344,9 @@ command.
     Show or hide the corner chip.
 
 :Session save-tab [name]                                *:Session-save-tab*
-    Save only the current tab's windows, under `root/.tabs/`.
+    Save only the current tab's windows, under `root/.tabs/`. The other tabs
+    stay as they are; the file tree and reading copies of this one are shown
+    again after the save.
 
 :Session load-tab <name>                                *:Session-load-tab*
     Load a tab snapshot into a new tab. Its directory is that of the new tab

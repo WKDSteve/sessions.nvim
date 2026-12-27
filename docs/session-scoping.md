@@ -15,6 +15,10 @@ list`.
 :Session load-tab feature-review
 ```
 
+What a session cannot hold (the file tree, casedesk.nvim's reading copies,
+blacklisted and deleted files) is closed in this tab only; tree and reading
+copies are shown again right after. The other tabs stay as they are.
+
 `:Session load-tab <name>` opens a **new tab** and restores the snapshot
 into it, leaving every other open tab untouched — unlike `:Session load`,
 which collapses to a single tab. The directory the snapshot was saved in

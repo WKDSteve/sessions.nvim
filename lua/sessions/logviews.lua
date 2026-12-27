@@ -126,15 +126,16 @@ end
 
 ---What the reading copies shown right now would need to be opened again, or
 ---nil when there is none. Call it before anything closes them.
+---@param only? integer  The copies of this tab page only (a save of one tab)
 ---@return Sessions.LogView[]|nil
-function M.capture()
+function M.capture(only)
   local view = package.loaded["casedesk.logview.view"]
   if type(view) ~= "table" or type(view.session_state) ~= "function" then
     return nil
   end
   local out, seen = {}, {}
   local current = api.nvim_get_current_win()
-  for _, tab in ipairs(api.nvim_list_tabpages()) do
+  for _, tab in ipairs(only and { only } or api.nvim_list_tabpages()) do
     for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
       local buf = api.nvim_win_get_buf(win)
       if not seen[buf] and api.nvim_win_get_config(win).relative == "" then
