@@ -310,7 +310,7 @@ return function(H)
   end
   vim.env.SESSIONS_SPEC_DIR = nil
 
-  -- `sesdir`, and the x.vim beside a session, below such a folder -----------------------------------
+  -- `sesdir` below such a folder; an x.vim beside a session is not run -----------------------------------
   for _, project in ipairs({ OWN, OTHER }) do
     put(
       project .. "/s/sesx.vim",
@@ -328,7 +328,7 @@ return function(H)
   clear(dir)
   H.ok(core.load("ses"))
   H.eq(vim.fs.normalize(assert(uv.cwd()), { expand_env = false }), OWN .. "/s", "sesdir")
-  H.eq(vim.g.sessions_spec_x, NAME, "the own x.vim")
+  H.eq(vim.g.sessions_spec_x, nil, "a session runs no second file")
   vim.g.sessions_spec_x = nil
 
   -- the net: a load that ends elsewhere is not saved over the session ---------------------------------

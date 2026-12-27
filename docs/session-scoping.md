@@ -25,7 +25,13 @@ which collapses to a single tab. The directory the snapshot was saved in
 becomes that of the new tab (`:tcd`); the other tabs keep theirs, and the
 active session stays the active one. Quitting in that tab saves as quitting
 anywhere else: the exit autosave goes by the directory of the editor, not by
-one a tab or window has for itself.
+one a tab or window has for itself. This also holds when a plugin that follows the
+file (a "rooter") sets such a directory.
+
+A session runs no second file. Vim's `:mksession` would source `<name>x.vim`
+beside the session, which for `fo` is the session `fox`; that block is left out,
+when saving and when loading. An `x.vim` kept as an extra script is not run
+anymore: use the `on_load` hook instead.
 
 Auto-naming, `relative_paths`, and `root_remap` all apply the same way
 they do to full sessions, and the `on_save`/`on_load` hooks fire too.
