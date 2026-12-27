@@ -12,6 +12,11 @@ When `metadata = true` a hidden `.{name}.json` is written alongside each
 }
 ```
 
+For a session named `state` the file is `.state.session-meta` instead
+(`State` too on Windows and macOS): `.state.json` is where sessions.nvim
+remembers the last loaded session. Metadata an earlier version left in
+`.state.json` is moved over the first time it is read.
+
 `branch` is only populated when `branch_aware` or `project_aware` is enabled
 (sessions.git is lazy-loaded and never shells out to `git` otherwise).
 
@@ -33,5 +38,5 @@ variable — does not lose it. See
 Three more follow the same pattern, each only when there is something to
 record: `.{name}.pins.json` (`restore_pinned_buffers`), `.{name}.tree.json`
 (`restore_tree`) and `.{name}.logviews.json` (`restore_logviews`). All of
-them, like `.{name}.json` itself, are moved by `:Session rename` and removed
+them, like the metadata file itself, are moved by `:Session rename` and removed
 by `:Session delete`.

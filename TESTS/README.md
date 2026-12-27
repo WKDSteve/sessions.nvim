@@ -61,6 +61,7 @@ which is all the process-free branch resolution ever reads.
 | `config_spec.lua` | the merge, and that `DEFAULTS` survives it unmutated |
 | `state_spec.lua` | `.state.json`, the one pointer that remembers which session to resume, including what a corrupt one reads as |
 | `meta_spec.lua` | the sidecar file's round-trip and its rename/delete lifecycle |
+| `state_name_spec.lua` | a session named `state`: its metadata and the remembered pointer are two files, and existing ones of an earlier version still read |
 | `buforder_spec.lua` | the `vim.t.bufs` ordering sidecar, and that `core` writes and reapplies it at the right moments |
 | `portable_spec.lua` | the placeholder rewrite, and that loading never mutates the stored file |
 | `layout_spec.lua` | window-split snapshots: capture, restore, list, delete, and what a corrupt layout file does |

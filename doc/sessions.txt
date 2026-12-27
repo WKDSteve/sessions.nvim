@@ -499,6 +499,10 @@ alongside each `.vim` session file:
 
   {root}/.{name}.json
 
+For a session named `state` it is `{root}/.state.session-meta` instead
+(`State` too on Windows and macOS), because `{root}/.state.json` holds the
+remembered last-loaded name.
+
 Example contents:
   {
     "saved_at": "2025-12-31T12:00:00Z",
@@ -512,7 +516,7 @@ You can read it programmatically via require("sessions").metadata(name).
 
 Further sidecars, each only when there is something to record:
 `.{name}.bufs.json` (buffer order), `.{name}.pins.json`, `.{name}.tree.json`
-and `.{name}.logviews.json`. All of them, like `.{name}.json`, are moved by
+and `.{name}.logviews.json`. All of them, like the metadata file, are moved by
 |:Session-rename| and removed by |:Session-delete|.
 
 ==============================================================================
