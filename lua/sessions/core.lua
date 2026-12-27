@@ -1404,6 +1404,7 @@ function M.save_tab(name)
   if cfg.hooks.on_save then
     pcall(cfg.hooks.on_save, si.name, path)
   end
+  require("sessions.util.loaded").mark("tab", path)
   announce("SessionsSavePost", si.name, path, true, save_cwd)
 
   return true, path
@@ -1423,6 +1424,9 @@ function M.load(name)
     return false, "no such session: " .. si.path
   end
 
+  -- the tab that stays is rebuilt: what it held before is not its content anymore
+  require("sessions.util.loaded").mark("tab", nil)
+  require("sessions.util.loaded").mark("layout", nil)
   apply_sessionoptions()
 
   -- Collapse windows before sourcing to avoid E445 from the session's `only`/`tabonly`.
@@ -1577,6 +1581,7 @@ function M.load_tab(name)
     return false, err
   end
   _current, _current_custom = active, custom
+  require("sessions.util.loaded").mark("tab", path) -- the new tab
 
   -- Scoped to this tab: unlike M.load, load_tab promises every other tab
   -- stays untouched, so a stale buffer still shown in one of them must be

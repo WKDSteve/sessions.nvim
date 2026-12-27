@@ -401,6 +401,7 @@ function M.enable()
       -- separately from full sessions (root/.tabs/).
       {
         path = { "save-tab" },
+        bang = true,
         args = {
           {
             greedy = true,
@@ -412,12 +413,20 @@ function M.enable()
         },
         desc = "Save only the current tab's window layout [name]",
         run = function(ctx)
-          local ok, res = require("sessions.core").save_tab(ctx.args.name)
-          if ok then
-            n().info("tab session saved: " .. (res or "?"))
-          else
-            n().error("tab session save failed: " .. (res or "?"))
-          end
+          require("sessions.util.loaded").guard(
+            "tab",
+            ctx.args.name,
+            ctx.bang == true,
+            n(),
+            function()
+              local ok, res = require("sessions.core").save_tab(ctx.args.name)
+              if ok then
+                n().info("tab session saved: " .. (res or "?"))
+              else
+                n().error("tab session save failed: " .. (res or "?"))
+              end
+            end
+          )
         end,
       },
 
@@ -450,6 +459,7 @@ function M.enable()
       -- buffers are currently open (not tied to specific files).
       {
         path = { "save-layout" },
+        bang = true,
         args = {
           {
             greedy = true,
@@ -460,12 +470,20 @@ function M.enable()
         },
         desc = "Save the current window-split layout: :Session save-layout <name>",
         run = function(ctx)
-          local ok, res = require("sessions.layout").save(ctx.args.name)
-          if ok then
-            n().info("layout saved: " .. (res or "?"))
-          else
-            n().error("layout save failed: " .. (res or "?"))
-          end
+          require("sessions.util.loaded").guard(
+            "layout",
+            ctx.args.name,
+            ctx.bang == true,
+            n(),
+            function()
+              local ok, res = require("sessions.layout").save(ctx.args.name)
+              if ok then
+                n().info("layout saved: " .. (res or "?"))
+              else
+                n().error("layout save failed: " .. (res or "?"))
+              end
+            end
+          )
         end,
       },
 

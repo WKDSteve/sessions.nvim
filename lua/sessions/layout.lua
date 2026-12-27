@@ -65,6 +65,7 @@ function M.save(name)
   if not ok then
     return false, "failed to write: " .. path .. " (" .. tostring(err) .. ")"
   end
+  require("sessions.util.loaded").mark("layout", path)
   return true, path
 end
 
@@ -190,6 +191,7 @@ function M.restore(name)
     end
   end
 
+  require("sessions.util.loaded").mark("layout", path)
   return true, path
 end
 
