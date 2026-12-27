@@ -37,7 +37,8 @@ require("sessions").setup({
 
   -- Auto-load the contextual session when Neovim starts without arguments (`nvim .` counts as one).
   -- Set to "ask" to show a floating y/n prompt before loading instead of
-  -- loading silently.
+  -- loading silently. A yes after the directory has changed restores nothing;
+  -- a warning names the :Session load command.
   autoload = false,
 
   -- Auto-save on VimLeavePre (false = disabled).

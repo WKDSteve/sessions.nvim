@@ -95,6 +95,8 @@ list follows. `<CR>` on a line opens that file (the one the store gets: a
 pasted `~/…` or `$HOME/…` is expanded); `<C-x>`, `<C-v>`, `<C-t>` open it in a
 split, vsplit or tab. Deleting a line that is a default or pin asks: *list
 only* (it returns on the next `defaults sync`), *unpin too*, or *keep it*.
+Leaving that question by entering another window keeps the entry and saves the
+list. A file you were about to open is not opened, and a message says so.
 
 **`kit`** is this plugin's own UI (built on `ui.nvim`'s `ui.kit.shortlist`),
 tried first by `auto`: no fuzzy-search prompt — this list rarely holds more
