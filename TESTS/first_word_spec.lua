@@ -104,6 +104,25 @@ return function(H)
         failures[#failures + 1] = (":%s ran %s"):format(cmd, got)
       end
     end
+
+    -- A refused rename says how a name with a blank is written. The wording is lib.nvim's (a newer one shows
+    -- the whole call), so only the escaped blank is asked for.
+    local notes = {} ---@type string[]
+    local notify = vim.notify
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.notify = function(msg)
+      notes[#notes + 1] = tostring(msg)
+    end
+    local shown_ok, shown_err = pcall(function()
+      for _, cmd in ipairs({ "Session rename my set neu", "Session rename alpha my set" }) do
+        notes = {}
+        run(cmd)
+        vim.wait(20)
+        H.contains(table.concat(notes, "\n"), "\\ ", "refusal of :" .. cmd)
+      end
+    end)
+    vim.notify = notify
+    H.ok(shown_ok, tostring(shown_err))
   end)
 
   for _, restore in ipairs(restores) do
