@@ -41,7 +41,9 @@ recorded branch (a custom name, or saved with both `*_aware` options off)
 is never a candidate; there is nothing to re-check it against. Neither is
 the `last` exit snapshot, nor a session whose repository uses the reftable
 ref format (only git can list its branches there). A recorded directory
-that is gone, or no longer in a repository, counts as stale.
+that is gone, or no longer in a repository, counts as stale; one that is only
+out of reach (a drive or stick that is not connected, a folder without
+permission) does not.
 
 `:Session delete-stale` runs the same check and deletes what it finds,
 after **one** confirm for the whole batch (not once per session). Nothing
