@@ -200,8 +200,8 @@ Default values (pass to setup(opts)): >lua
 
     -- Sidecars put back with a session: the tabline's buffer order
     -- (`vim.t.bufs`), ui.nvim's pinned buffers, the state of filetree.nvim's
-    -- own tree and casedesk.nvim's reading copies. Each is a no-op without
-    -- its plugin.
+    -- own tree and the reading copies of another plugin. Each is a no-op
+    -- without its plugin.
     restore_buffer_order = true,
     restore_pinned_buffers = true,
     restore_tree = true,
