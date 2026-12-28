@@ -778,6 +778,27 @@ local function open_fzf()
   return true
 end
 
+---`order` with the engine set in pickers.nvim in front, when this plugin has a list for it
+---(`lib.nvim.pick.auto`; a lib.nvim without it keeps the order of this plugin).
+---@param order string[]
+---@return string[]
+local function auto_order(order)
+  local has_pick, pick = pcall(require, "lib.nvim.pick")
+  if has_pick and type(pick.auto) == "function" then
+    return pick.auto(order, { listed = true })
+  end
+  return order
+end
+
+---The list of an engine (`lib.nvim.pick` names).
+---@type table<string, fun(): boolean>
+local OPENERS = {
+  kit = open_kit,
+  snacks = open_snacks,
+  telescope = open_telescope,
+  ["fzf-lua"] = open_fzf,
+}
+
 ---Open the list in `kind`, or in the configured/first available UI.
 ---@param kind string|nil  one of `M.KINDS`
 function M.open(kind)
@@ -790,33 +811,34 @@ function M.open(kind)
     M.open_edit()
     return
   end
-  if kind == "kit" or kind == "auto" then
+  -- "auto": the plugin's own order, with the engine set in pickers.nvim in front
+  if kind == "auto" then
+    for _, engine in ipairs(auto_order({ "kit", "snacks", "telescope", "fzf-lua" })) do
+      local open = OPENERS[engine]
+      if open and open() then
+        return
+      end
+    end
+  elseif kind == "kit" then
     if open_kit() then
       return
-    elseif kind == "kit" then
-      notify().warn("ui.nvim not available -- opening the edit menu")
     end
-  end
-  if kind == "snacks" or kind == "auto" then
+    notify().warn("ui.nvim not available -- opening the edit menu")
+  elseif kind == "snacks" then
     if open_snacks() then
       return
-    elseif kind == "snacks" then
-      notify().warn("snacks.nvim not available -- opening the edit menu")
     end
-  end
-  if kind == "telescope" or kind == "auto" then
+    notify().warn("snacks.nvim not available -- opening the edit menu")
+  elseif kind == "telescope" then
     if open_telescope() then
       return
-    elseif kind == "telescope" then
-      notify().warn("telescope.nvim not available -- opening the edit menu")
     end
-  end
-  if kind == "fzf" or kind == "auto" then
+    notify().warn("telescope.nvim not available -- opening the edit menu")
+  elseif kind == "fzf" then
     if open_fzf() then
       return
-    elseif kind == "fzf" then
-      notify().warn("fzf-lua not available -- opening the edit menu")
     end
+    notify().warn("fzf-lua not available -- opening the edit menu")
   end
   M.open_edit()
 end

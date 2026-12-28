@@ -160,7 +160,7 @@ require("sessions").setup({
     import_harpoon = true,         -- first run: take over harpoon's single-global-list bucket if found
     context_debounce_ms = 200,     -- cursor position remembered on BufLeave, this many ms later
     menu = {
-      ui = "auto",                 -- auto (kit > snacks > telescope > fzf > edit) | edit | kit | snacks | telescope | fzf
+      ui = "auto",                 -- auto (engine of pickers.nvim, else kit > snacks > telescope > fzf > edit) | edit | kit | snacks | telescope | fzf
       pin_marker = "📌 pin",       -- end-of-line flag on a default/pin in the edit float
       -- preview_keys = nil,       -- kit menu: keys of the preview pane (a table per group, or false); nil = defaults,
                                    --   <C-f>/<C-p> scroll it, <Tab> hops in, <CR> there opens at the cursor line (marks.md)
