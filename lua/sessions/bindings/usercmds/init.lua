@@ -838,18 +838,22 @@ function M.toggle_track(name)
     local toggle_args = skipped and { "git", "update-index", "--no-skip-worktree", "--", file }
       or { "git", "update-index", "--skip-worktree", "--", file }
 
-    vim.system(toggle_args, { cwd = git_root, text = true }, function(res)
-      -- vim.system callbacks run off the main loop: notify must be scheduled.
-      vim.schedule(function()
-        if res.code ~= 0 then
-          n().error("git command failed")
-        elseif skipped then
-          n().info(name .. ".vim is now tracked in git")
-        else
-          n().info(name .. ".vim marked as skip-worktree (excluded from git)")
-        end
-      end)
-    end)
+    vim.system(
+      require("sessions.util.start_argv")(toggle_args),
+      { cwd = git_root, text = true },
+      function(res)
+        -- vim.system callbacks run off the main loop: notify must be scheduled.
+        vim.schedule(function()
+          if res.code ~= 0 then
+            n().error("git command failed")
+          elseif skipped then
+            n().info(name .. ".vim is now tracked in git")
+          else
+            n().info(name .. ".vim marked as skip-worktree (excluded from git)")
+          end
+        end)
+      end
+    )
   end)
 end
 
