@@ -838,7 +838,9 @@ function M.toggle_track(name)
     local toggle_args = skipped and { "git", "update-index", "--no-skip-worktree", "--", file }
       or { "git", "update-index", "--skip-worktree", "--", file }
 
-    vim.system(toggle_args, { cwd = git_root, text = true }, function(res)
+    -- the git of $PATH: Windows would take a git.exe of the current folder for the bare name
+    local argv = require("lib.nvim.cross.executable").argv(toggle_args)
+    local started = pcall(vim.system, argv, { cwd = git_root, text = true }, function(res)
       -- vim.system callbacks run off the main loop: notify must be scheduled.
       vim.schedule(function()
         if res.code ~= 0 then
@@ -850,6 +852,9 @@ function M.toggle_track(name)
         end
       end)
     end)
+    if not started then
+      n().error("git command failed")
+    end
   end)
 end
 
