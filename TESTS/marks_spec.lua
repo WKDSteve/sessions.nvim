@@ -790,54 +790,27 @@ return function(H)
 
   -- restore ---------------------------------------------------------------------
 
-  -- the fzf-lua menu: lines `label<Tab>path`, a pick opens the path, the previewer reads it too ----------------
+  -- the menu of an engine: a `location` list of lib.nvim.pick ------------------------------------------------
   do
-    local captured
-    local real_fzf = package.loaded["fzf-lua"]
-    package.loaded["fzf-lua"] = {
-      fzf_exec = function(menu_lines, opts)
-        captured = { lines = menu_lines, opts = opts }
-      end,
-    }
-    -- fzf-lua's builtin file previewer, as small as the menu needs it: a class to extend
-    local real_builtin = package.loaded["fzf-lua.previewer.builtin"]
-    package.loaded["fzf-lua.previewer.builtin"] = {
-      buffer_or_file = {
-        extend = function(self)
-          return setmetatable({}, { __index = self })
-        end,
-      },
-    }
-    local ok_fzf, err_fzf = pcall(function()
+    local fake = require("lib.nvim.pick").testing.fake()
+    local ok_menu, err_menu = pcall(function()
       vim.cmd("silent! %bwipeout!")
       marks.add(b)
       menu.open("fzf")
-      H.ok(captured, "the fzf menu reaches fzf_exec")
-      local line = captured.lines[#captured.lines]
-      H.eq(menu._fzf_path(line), b, "the path behind the label is read back from the menu line")
-      H.eq(menu._fzf_path("no separator"), nil, "a line without one names no file")
-      captured.opts.actions["default"]({ line })
-      H.eq(
-        vim.fs.normalize(vim.api.nvim_buf_get_name(0)),
-        b,
-        "the pick opens the marked file, not an empty name"
-      )
-      local spec = captured.opts.previewer
-      if type(spec) == "table" then
-        local P = spec._new()
-        local entry = P.entry_to_file({}, line)
-        H.eq(entry.path, b, "the previewer previews the marked file")
-        H.eq(entry.line, 1, "at the mark's line")
-      else
-        print(
-          'n/a  fzf-lua.previewer.builtin is not installed here: the previewer falls back to "builtin"'
-        )
-      end
+      local call = fake.calls[#fake.calls]
+      H.ok(call and call.op == "list", "the fzf menu reaches lib.nvim.pick.list")
+      H.eq(call.opts.engine, "fzf-lua", "on that very engine")
+      local item = call.opts.items[#call.opts.items]
+      local at = call.opts.location(item)
+      H.eq(vim.fs.normalize(at.file), b, "the row is the marked file")
+      H.eq(at.lnum, 1, "at the mark's line")
+      H.eq(call.opts.format(item)[1][1], item.label, "shown by its label")
+      fake:pick(item)
+      H.eq(vim.fs.normalize(vim.api.nvim_buf_get_name(0)), b, "the pick opens the marked file")
     end)
-    package.loaded["fzf-lua"] = real_fzf
-    package.loaded["fzf-lua.previewer.builtin"] = real_builtin
-    if not ok_fzf then
-      error(err_fzf, 0)
+    fake:restore()
+    if not ok_menu then
+      error(err_menu, 0)
     end
   end
 

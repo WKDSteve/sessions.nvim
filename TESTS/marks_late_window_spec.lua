@@ -106,43 +106,43 @@ return function(H)
     H.eq(shown(asked), a, "answered to the end, the entry is opened as before")
     H.eq(shown(other), theirs, "in the window the menu was opened over")
 
-    -- the fzf-lua window, which stays open -----------------------------------------
-    local captured
-    package.loaded["fzf-lua"] = {
-      fzf_exec = function(_, opts)
-        captured = opts.actions
-      end,
-    }
-    local line = "a.txt\t" .. a
-    for _, case in ipairs({
-      { "default", 2, 1 },
-      { "ctrl-x", 3, 1 },
-      { "ctrl-v", 3, 1 },
-      { "ctrl-t", 1, 2 },
-    }) do
-      local name, wins, tabs = case[1], case[2], case[3]
-      asked, other = windows()
-      menu.open("fzf")
-      api.nvim_set_current_win(other)
-      captured[name]({ line })
-      H.eq(shown(other), theirs, name .. ": the file of the window gone to stays")
-      H.eq(shown(api.nvim_get_current_win()), a, name .. ": the pick is opened")
-      H.eq(#api.nvim_list_wins() - (tabs - 1) * 2, wins, name .. ": in as many windows as it asks")
-      H.eq(#api.nvim_list_tabpages(), tabs, name .. ": and tabs")
-      H.eq(shown(asked), name == "default" and a or mine, name .. ": from the window asked in")
+    -- the list of an engine, which may stay open (fzf-lua's window does) -------------
+    local fake = require("lib.nvim.pick").testing.fake()
+    local function pick_first()
+      local call = fake.calls[#fake.calls]
+      fake:pick(call.opts.items[1])
     end
+    local asked_in
+    asked_in, other = windows()
+    marks.set_paths({ a })
+    menu.open("fzf")
+    api.nvim_set_current_win(other)
+    pick_first()
+    H.eq(shown(other), theirs, "the file of the window gone to stays")
+    H.eq(api.nvim_get_current_win(), asked_in, "the pick is opened in the window asked in")
+    H.eq(shown(asked_in), a, "with the mark's file")
 
-    asked, other = windows()
+    asked_in, other = windows()
     menu.open("fzf")
     vim.cmd.edit(vim.fn.fnameescape(b))
     api.nvim_set_current_win(other)
     said = {}
-    captured["default"]({ line })
-    H.eq(shown(asked), b, "a window that shows another file by now keeps it")
+    pick_first()
+    H.eq(shown(asked_in), b, "a window that shows another file by now keeps it")
     H.eq(shown(other), theirs, "and so does the one gone to")
     H.contains(said[1] or "", "not opened: ", "it is said")
+
+    asked_in, other = windows()
+    menu.open("fzf")
+    api.nvim_set_current_win(other)
+    local call = fake.calls[#fake.calls]
+    H.eq(call.opts.actions.split.key, "<C-x>", "<C-x> splits on every engine")
+    call.opts.actions.split.fn({ current = call.opts.items[1] }, {})
+    H.eq(shown(api.nvim_get_current_win()), a, "<C-x>: the mark is opened")
+    H.eq(#api.nvim_list_wins(), 3, "<C-x>: in a split")
+    H.eq(shown(asked_in), mine, "<C-x>: split from the window asked in")
+    fake:restore()
   end)
-  package.loaded["fzf-lua"] = nil
   dialog.choose = real_choose
 
   vim.cmd("silent! tabonly! | silent! only!")

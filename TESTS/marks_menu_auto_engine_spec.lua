@@ -19,21 +19,14 @@ return function(H)
   H.ok(marks.add(dir .. "/a.txt"))
 
   local opened
-  -- A stand-in for snacks too: it stands in front of fzf-lua in the plugin's own order.
-  local saved_snacks = package.loaded["snacks"]
-  package.loaded["snacks"] = {
-    picker = {
-      pick = function()
-        opened = "snacks"
-      end,
-    },
-  }
-  local saved = package.loaded["fzf-lua"]
-  package.loaded["fzf-lua"] = {
-    fzf_exec = function()
-      opened = "fzf-lua"
-    end,
-  }
+  local real_list, real_serves = pick.list, pick.serves
+  pick.serves = function()
+    return true
+  end
+  pick.list = function(opts)
+    opened = opts.engine
+    return {}
+  end
   pick.register("sessions-spec", {
     engine = function()
       return "fzf-lua"
@@ -43,8 +36,7 @@ return function(H)
   local ok, err = pcall(menu.open, "auto")
 
   pick.unregister("sessions-spec")
-  package.loaded["fzf-lua"] = saved
-  package.loaded["snacks"] = saved_snacks
+  pick.list, pick.serves = real_list, real_serves
   vim.cmd("silent! fclose!")
   cleanup()
   if not ok then

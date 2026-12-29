@@ -578,204 +578,51 @@ local function open_kit()
 end
 
 ---@internal
+---The list of an engine over the marks, through `lib.nvim.pick`: that very engine or none. A `location` list: the
+---engine previews the file at the mark's line and has its own keys for a split, a tab and the quickfix list. <CR>
+---opens the mark the way this plugin does, in the window the list was asked from.
+---@param engine "snacks"|"telescope"|"fzf-lua"
 ---@return boolean handled
-local function open_snacks()
-  local ok, snacks = pcall(require, "snacks")
-  if not ok or type(snacks.picker) ~= "table" then
+local function open_engine(engine)
+  local has_pick, pick = pcall(require, "lib.nvim.pick")
+  if not has_pick or type(pick.serves) ~= "function" or not pick.serves(engine) then
     return false
   end
-  local items = {}
-  for i, e in ipairs(entries()) do
-    items[i] = {
-      idx = i,
-      file = e.path,
-      pos = { e.row, e.col },
-      text = e.label .. " " .. e.path,
-      label = e.label,
-    }
-  end
-  snacks.picker.pick({
-    source = "sessions_marks",
+  local open_there = opener_here()
+  local handle = pick.list({
+    engine = engine,
     title = "Marks (" .. marks.scope_key() .. ")",
-    items = items,
-    format = function(item)
-      return { { ("%2d  "):format(item.idx), "SnacksPickerIdx" }, { item.label, "Normal" } }
+    items = entries(),
+    marks = false,
+    key = function(e)
+      return e.path
     end,
-    confirm = function(picker, item)
-      picker:close()
-      if item then
-        open_with("edit", item.file)
-      end
+    text = function(e)
+      return e.label .. " " .. e.path
     end,
+    format = function(e)
+      return { { e.label } }
+    end,
+    location = function(e)
+      return { file = e.path, lnum = e.row, col = (e.col or 0) + 1 }
+    end,
+    on_select = function(e)
+      open_there("edit", e.path)
+    end,
+    -- <C-x> splits in every mark list of this plugin; snacks and fzf-lua have their own split on another key
     actions = {
-      marks_split = function(picker, item)
-        picker:close()
-        if item then
-          open_with("split", item.file)
-        end
-      end,
-      marks_vsplit = function(picker, item)
-        picker:close()
-        if item then
-          open_with("vsplit", item.file)
-        end
-      end,
-      marks_tab = function(picker, item)
-        picker:close()
-        if item then
-          open_with("tabedit", item.file)
-        end
-      end,
-    },
-    win = {
-      input = {
-        keys = {
-          ["<C-x>"] = { "marks_split", mode = { "n", "i" } },
-          ["<C-v>"] = { "marks_vsplit", mode = { "n", "i" } },
-          ["<C-t>"] = { "marks_tab", mode = { "n", "i" } },
-        },
+      split = {
+        key = "<C-x>",
+        desc = "split",
+        fn = function(sel)
+          if sel.current then
+            open_there("split", sel.current.path)
+          end
+        end,
       },
     },
   })
-  return true
-end
-
----@internal
----@return boolean handled
-local function open_telescope()
-  if not pcall(require, "telescope") then
-    return false
-  end
-  local pickers = require("telescope.pickers")
-  local finders = require("telescope.finders")
-  local conf = require("telescope.config").values
-  local actions = require("telescope.actions")
-  local action_state = require("telescope.actions.state")
-
-  pickers
-    .new({}, {
-      prompt_title = "Marks (" .. marks.scope_key() .. ")",
-      finder = finders.new_table({
-        results = entries(),
-        entry_maker = function(e)
-          return {
-            value = e,
-            display = e.label,
-            ordinal = e.label .. " " .. e.path,
-            path = e.path,
-            lnum = e.row,
-          }
-        end,
-      }),
-      sorter = conf.generic_sorter({}),
-      previewer = conf.file_previewer({}),
-      attach_mappings = function(pb, map)
-        -- What is selected in THIS picker, nil until its list is there. action_state.get_selected_entry() is one global
-        -- for all pickers and still names the entry of the last one until then.
-        local function selected_entry()
-          local picker = action_state.get_current_picker(pb)
-          return picker and picker:get_selection()
-        end
-
-        local function with(cmd)
-          return function()
-            local e = selected_entry()
-            actions.close(pb)
-            if e then
-              open_with(cmd, e.path)
-            end
-          end
-        end
-        actions.select_default:replace(with("edit"))
-        for _, mode in ipairs({ "i", "n" }) do
-          map(mode, "<C-v>", with("vsplit"))
-          map(mode, "<C-x>", with("split"))
-          map(mode, "<C-t>", with("tabedit"))
-        end
-        return true
-      end,
-    })
-    :find()
-  return true
-end
-
----@internal
----@return boolean handled
----The path behind the tab of an fzf menu line `label<Tab>path`, or nil. The separator was a NUL once, and that
----failed twice: LuaJIT ends a pattern at an embedded NUL (`line:match("\0(.*)$")` matched the empty string, so a
----pick named no file), and fzf hands the line to the preview command on its command line, which ends at a NUL
----(the previewer saw the label only). A tab survives both; a label or a path holds none.
----Exposed for the spec; not API.
----@param line string|nil
----@return string|nil
-function M._fzf_path(line)
-  local at = type(line) == "string" and line:find("\t", 1, true) or nil
-  local p = at and line:sub(at + 1) or nil
-  return p ~= "" and p or nil
-end
-
----@internal
----The previewer of the fzf-lua menu. fzf shows the label (`--with-nth=1`) but hands the whole line `label<Tab>path`
----to the previewer, and fzf-lua's builtin one reads a file name out of the whole line -- under a shortened label
----there is none, so its pane stayed empty. This one is the builtin file previewer reading the path behind the
----tab (and the mark's line). An fzf-lua without the previewer class falls back to `"builtin"`.
----Exposed for the spec; not API.
----@param at table<string, { row?: integer, col?: integer }> mark position by path
----@return string|table spec for fzf-lua's `previewer` option
-function M._fzf_previewer(at)
-  local ok, builtin = pcall(require, "fzf-lua.previewer.builtin")
-  local base = ok and type(builtin) == "table" and builtin.buffer_or_file or nil
-  if type(base) ~= "table" or type(base.extend) ~= "function" then
-    return "builtin"
-  end
-  local Marks = base:extend()
-  ---@param entry_str string
-  ---@return table
-  function Marks:entry_to_file(entry_str) -- luacheck: no unused args
-    local p = M._fzf_path(entry_str) or entry_str
-    local pos = at[p] or {}
-    return { path = p, line = pos.row or 1, col = (pos.col or 0) + 1 }
-  end
-  local function ctor()
-    return Marks
-  end
-  -- Both names: fzf-lua merges its builtin previewer's defaults into this table, and those carry a `_new` of their
-  -- own, which it asks before `_ctor`.
-  return { _new = ctor, _ctor = ctor }
-end
-
-local function open_fzf()
-  local ok, fzf = pcall(require, "fzf-lua")
-  if not ok then
-    return false
-  end
-  local lines = {}
-  local at = {} ---@type table<string, { row?: integer, col?: integer }>
-  for i, e in ipairs(entries()) do
-    lines[i] = ("%s\t%s"):format(e.label, e.path)
-    at[e.path] = { row = e.row, col = e.col }
-  end
-  local open_there = opener_here()
-  local function act(cmd)
-    return function(selected)
-      local p = M._fzf_path(selected[1])
-      if p then
-        open_there(cmd, p)
-      end
-    end
-  end
-  fzf.fzf_exec(lines, {
-    prompt = "Marks> ",
-    fzf_opts = { ["--with-nth"] = "1", ["--delimiter"] = "\t" },
-    previewer = M._fzf_previewer(at),
-    actions = {
-      ["default"] = act("edit"),
-      ["ctrl-x"] = act("split"),
-      ["ctrl-v"] = act("vsplit"),
-      ["ctrl-t"] = act("tabedit"),
-    },
-  })
-  return true
+  return handle ~= nil
 end
 
 ---`order` with the engine set in pickers.nvim in front, when this plugin has a list for it
@@ -794,9 +641,15 @@ end
 ---@type table<string, fun(): boolean>
 local OPENERS = {
   kit = open_kit,
-  snacks = open_snacks,
-  telescope = open_telescope,
-  ["fzf-lua"] = open_fzf,
+  snacks = function()
+    return open_engine("snacks")
+  end,
+  telescope = function()
+    return open_engine("telescope")
+  end,
+  ["fzf-lua"] = function()
+    return open_engine("fzf-lua")
+  end,
 }
 
 ---Open the list in `kind`, or in the configured/first available UI.
@@ -825,17 +678,17 @@ function M.open(kind)
     end
     notify().warn("ui.nvim not available -- opening the edit menu")
   elseif kind == "snacks" then
-    if open_snacks() then
+    if OPENERS["snacks"]() then
       return
     end
     notify().warn("snacks.nvim not available -- opening the edit menu")
   elseif kind == "telescope" then
-    if open_telescope() then
+    if OPENERS["telescope"]() then
       return
     end
     notify().warn("telescope.nvim not available -- opening the edit menu")
   elseif kind == "fzf" then
-    if open_fzf() then
+    if OPENERS["fzf-lua"]() then
       return
     end
     notify().warn("fzf-lua not available -- opening the edit menu")

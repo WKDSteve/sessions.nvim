@@ -169,11 +169,13 @@ marks = {
 The groups are those of `ui.kit.shortlist`'s `preview_keys` (see ui.nvim's
 `ui.kit` README, "Shortlist").
 
-**`snacks`**, **`telescope`** and **`fzf`** show the same list with shortened
-labels (`C:/…/parent/file.ext`), preview the file, and open an entry with the
-same `<C-x>`/`<C-v>`/`<C-t>` variants. `auto` — the default — tries `kit`
-first, then the first of these installed, and falls back to `edit`, which
-needs nothing at all.
+**`snacks`**, **`telescope`** and **`fzf`** show the marks by their shortened
+labels (`C:/…/parent/file.ext`) as a file list of `lib.nvim.pick`: the engine
+previews the file at the mark's line, `<CR>` opens it in the window the menu was
+asked from, and `<C-x>` opens it in a split. The other keys are the engine's own
+(`<C-v>` vertical split, `<C-t>` tab). `auto` (the default) tries `kit` first,
+then the first of these installed, and falls back to `edit`, which needs nothing
+at all.
 
 ## Keymaps
 
