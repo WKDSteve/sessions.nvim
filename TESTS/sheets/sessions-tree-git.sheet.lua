@@ -8,7 +8,8 @@
 -- A picture of the tree alone: the editor beside it shows a toast that names a temporary path, and the command line
 -- what was typed last.
 local TREE_ONLY = {
-  { row = 1, col = 32, cols = 69, rows = 20 },
+  { row = 1 }, -- the views in the winbar: how they look is a matter of filetree.nvim
+  { row = 2, col = 32, cols = 69, rows = 19 },
   { row = 21 },
   { row = 22 },
   { row = 23 },
