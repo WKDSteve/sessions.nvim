@@ -95,6 +95,7 @@ which is all the process-free branch resolution ever reads.
 | `keymaps_press_spec.lua` | every mark-list keymap (`<leader>ha/hA/hd/hp/hs/hD/hE/hm`, `<leader>h1`..`h9`) pressed with `nvim_feedkeys(..., "mx")`, its effect read back through `sessions.marks`, the current buffer and the notifications -- all in a fixture store |
 | `usercmds_spec.lua` | every `:Session` subcommand, `:LastSession`, `:SessionLoad` and the completion types — driven through real `:` commands |
 | `toggle_track_name_spec.lua` | `toggle-track` on `s[12]` asks for the flag of that file, not of `s1`, which the name matches as a pattern |
+| `toggle_track_planted_git_spec.lua` | `toggle-track` starts the git of `$PATH`, not a `git.exe` of the current folder, and reports a git that cannot be started |
 | `usercmds_help_spec.lua` | every flag of `:Session` (`marks add`, `marks pin`) has a line in lib.nvim's option float: `composer.help.undocumented("Session")` is empty |
 | `autocmds_spec.lua` | the VimEnter autoload, the VimLeavePre autosave and the dirty-tracking events, fired with `nvim_exec_autocmds` |
 | `treeview_spec.lua` | the tree state of a session (`.{name}.tree.json`: root, view, open folders, the open nodes of the views of other sources), read before the blacklist wipe and put back after a load, with a hostile sidecar and through `core`; and the decorator `pin` at lib.nvim's tree registry, following pin and unpin with the disk closed during the lookup. filetree.nvim is a fake here (`H.stub`) |
