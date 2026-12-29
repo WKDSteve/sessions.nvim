@@ -372,7 +372,7 @@ function M.open_edit()
   local win = vim.api.nvim_open_win(buf, true, {
     relative = "editor",
     style = "minimal",
-    border = "rounded",
+    border = require("sessions.util.border")("rounded"),
     title = (" marks (%s) "):format(scope),
     width = width,
     height = height,

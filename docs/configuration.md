@@ -205,6 +205,11 @@ value of the wrong shape (e.g. `project_markers = "x"` instead of a list, or
 takes effect instead of the option silently vanishing or crashing a module
 downstream. Single values (strings, numbers, booleans) are not type-checked. Every issue found is listed by `:checkhealth sessions`.
 
+## Window borders
+
+The edit list of the marks has a rounded border. It is a default: set `'winborder'` (Neovim 0.11) and the list gets that
+one (with lib.nvim installed).
+
 ## Session Naming
 
 When no explicit name is given, the name is resolved from context:
