@@ -10,7 +10,7 @@ Optional, each detected at runtime and degrading to nothing when absent:
 | | |
 | --- | --- |
 | `git` | `:Session toggle-track`. Branch names are read from `.git/HEAD`; `git` is only asked where that file cannot answer (the reftable format, `GIT_DIR` set) |
-| [snacks.nvim](https://github.com/folke/snacks.nvim) or telescope.nvim | `:SessionLoad`, the picker with live preview and multi-select delete |
+| [snacks.nvim](https://github.com/folke/snacks.nvim) or telescope.nvim | `:SessionLoad` through pickers.nvim's engine (optional: lib.nvim draws its own list without them) |
 | A tabufline | The `vim.t.bufs` ordering sidecar, a no-op without one |
 | [ui.nvim](https://github.com/WKDSteve/ui.nvim) | The corner chip, the `kit` mark menu, pinned-buffer restore and `autoload = "ask"`'s confirmation prompt (`ui.kit.confirm`; a hand-rolled floating y/n prompt is used without it) |
 

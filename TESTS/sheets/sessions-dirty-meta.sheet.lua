@@ -69,12 +69,17 @@ return {
     { expect = [[_G.has(_G.toasts(), "no-meta")]], note = "degrades: no column, no crash" },
     { expect = [[require("sessions").metadata("no-meta") == nil]] },
     {
-      lua = [[package.loaded["snacks"] = { picker = { pick = function(o) _G.pick = o end } }]],
+      lua = [[_G.fake = require("lib.nvim.pick").testing.fake()]],
     },
     { keys = ":SessionLoad<CR>" },
-    { expect = [[_G.has(_G.pick.items[1].preview.text, "(no metadata recorded")]] },
     {
-      lua = [[package.loaded["snacks"] = nil
+      expect = [[(function()
+        local opts = _G.fake.calls[#_G.fake.calls].opts
+        return _G.has(table.concat(opts.preview(opts.items[1], {}).lines, "\n"), "(no metadata recorded")
+      end)()]],
+    },
+    {
+      lua = [[_G.fake:restore()
       _G.setup({ chip = { enable = false }, autosave = false })]],
     },
     { keys = ":Session save off<CR>" },

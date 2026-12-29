@@ -62,7 +62,7 @@ of mistake this plugin exists to prevent.
 | `lua/sessions/buforder.lua` | The `vim.t.bufs` ordering sidecar `:mksession` cannot carry |
 | `lua/sessions/portable.lua` | `relative_paths` and `root_remap` |
 | `lua/sessions/layout.lua` | Layout-only snapshots (tab sessions are in `core.lua`) |
-| `lua/sessions/picker.lua` | `:SessionLoad`, over snacks.picker or telescope |
+| `lua/sessions/picker.lua` | `:SessionLoad`, a `lib.nvim.pick` list |
 | `lua/sessions/statusline.lua` | The ready-made component |
 | `lua/sessions/bindings/` | `usercmds/` (also `toggle-track`'s `skip-worktree` handling), `keymaps/`, `autocmds/` — the last of which is what marks a session dirty |
 | `lua/sessions/config/` | `DEFAULTS.lua` and validation |

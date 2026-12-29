@@ -756,8 +756,8 @@ function M.enable()
     end
   end, { desc = "Load the session you left on exit (nvim +LastSession)" })
 
-  -- :SessionLoad — session picker with live preview (Snacks.picker or
-  -- telescope.nvim, whichever is installed). A plain zero-arg command, not
+  -- :SessionLoad — session picker with live preview (lib.nvim.pick). A plain
+  -- zero-arg command, not
   -- a :Session subcommand, matching :LastSession's convention.
   require("lib.nvim.bindings.usercmd").create("SessionLoad", function()
     require("sessions.picker").pick()

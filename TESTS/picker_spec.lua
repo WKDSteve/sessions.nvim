@@ -50,43 +50,29 @@ return function(H)
 
   -- ------------------------------------------------------------ no sessions
 
-  local no_snacks = H.stub("snacks", false)
-  local no_telescope = H.stub("telescope", false)
-
   picker.pick()
   H.eq(#notified, 1, "with nothing saved, the picker says so instead of opening")
   H.contains(notified[1].msg, "no sessions saved yet", "with that message")
 
-  -- ----------------------------------------------------- no backend installed
+  -- --------------------------------------------------------- the list
 
   H.ok(core.save("alpha"))
   H.ok(core.save("beta"))
   core.load("alpha") -- `alpha` is the current session for the rest of the spec
 
-  notified = {}
-  picker.pick()
-  H.eq(#notified, 1, "with sessions but no backend, one error is reported")
-  H.contains(notified[1].msg, "requires snacks.nvim", "naming what to install")
-  H.eq(notified[1].level, vim.log.levels.ERROR, "as an error")
-
-  no_snacks()
-  no_telescope()
-
-  -- --------------------------------------------------------- Snacks backend
-
   do
-    local opts
-    local restore = H.stub("snacks", {
-      picker = {
-        pick = function(o)
-          opts = o
-        end,
-      },
-    })
+    local pick = require("lib.nvim.pick")
+    local fake = pick.testing.fake()
+    local function latest()
+      return fake.calls[#fake.calls]
+    end
 
     picker.pick()
-    H.ok(opts, "Snacks.picker.pick is called when snacks is installed")
+    H.eq(#fake.calls, 1, "the list opens through lib.nvim.pick")
+    local call = latest()
+    local opts = call.opts
     H.eq(opts.title, "Sessions", "with a title")
+    H.eq(opts.engine, nil, "no engine of its own: pickers.nvim's, else lib.nvim's list")
     H.eq(#opts.items, 2, "and one item per saved session")
 
     local by_name = {}
@@ -97,10 +83,11 @@ return function(H)
     H.ok(by_name.beta, "beta too")
     H.ok(by_name.alpha.current, "the loaded session is flagged as current")
     H.falsy(by_name.beta.current, "the other one is not")
-    H.eq(by_name.alpha.text, "alpha", "the searchable text is the session name")
+    H.eq(opts.text(by_name.alpha), "alpha", "the searchable text is the session name")
+    H.eq(opts.key(by_name.alpha), "alpha", "and so is the identity")
 
     -- Preview ------------------------------------------------------------
-    local preview = by_name.alpha.preview.text
+    local preview = table.concat(opts.preview(by_name.alpha, {}).lines, "\n")
     H.contains(preview, "Session: alpha", "the preview names the session")
     H.contains(preview, "Saved:", "and when it was saved")
     H.contains(preview, "Cwd:", "and where from")
@@ -109,67 +96,60 @@ return function(H)
     -- Format ---------------------------------------------------------------
     local marked = opts.format(by_name.alpha)
     H.eq(marked[1][1], "* alpha", "the current session is marked in the list")
-    H.eq(marked[1][2], "SnacksPickerSpecial", "and highlighted")
+    H.eq(marked[1][2], "Special", "and highlighted")
     H.eq(opts.format(by_name.beta)[1][1], "  beta", "the others are indented to match")
 
-    -- Confirm --------------------------------------------------------------
-    local fake = { opts = opts, closed = false, refreshed = false }
-    function fake:close()
-      self.closed = true
-    end
-    function fake:refresh()
-      self.refreshed = true
-    end
-
-    opts.confirm(fake, by_name.beta)
-    H.ok(fake.closed, "confirming closes the picker")
-    H.eq(core.current(), "beta", "and loads the chosen session")
-
-    -- Confirming with nothing selected must close and do nothing else.
-    fake.closed = false
-    opts.confirm(fake, nil)
-    H.ok(fake.closed, "confirming an empty list still closes the picker")
-    H.eq(core.current(), "beta", "and loads nothing")
+    -- Choose ---------------------------------------------------------------
+    fake:pick(by_name.beta)
+    H.eq(core.current(), "beta", "choosing loads the session")
 
     -- Delete action --------------------------------------------------------
-    local selection = { by_name.alpha }
-    fake.selected = function()
-      return selection
+    picker.pick()
+    local delete = latest().opts.actions.delete
+    H.eq(delete.key, "<C-d>", "<C-d> deletes")
+    local function press(items)
+      delete.fn({ items = items }, latest().handle)
     end
 
-    -- A "no" answer asks, but deletes nothing.
+    -- Nothing selected: neither a question nor a delete.
+    local n = #fake.calls
+    press({})
+    H.eq(#confirm_questions, 0, "deleting an empty selection does not even ask")
+    H.eq(#fake.calls, n, "and opens nothing")
+
+    -- A "no" answer asks, but deletes nothing; the list comes back.
     confirm_answer = false
-    opts.actions.sessions_delete(fake)
+    press({ by_name.alpha })
     H.eq(#confirm_questions, 1, "<C-d> asks for confirmation before deleting anything")
     H.contains(confirm_questions[1], "alpha", "naming what would be deleted")
     H.eq(vim.fn.filereadable(config.get().root .. "/alpha.vim"), 1, "a decline deletes nothing")
-    H.falsy(fake.refreshed, "and does not touch the open picker's list")
+    H.eq(#fake.calls, n + 1, "and opens the list again")
 
-    -- A "yes" answer actually deletes.
+    -- A "yes" answer actually deletes, and the list comes back without it.
     confirm_answer = true
-    opts.actions.sessions_delete(fake)
+    delete = latest().opts.actions.delete
+    press({ by_name.alpha })
     H.eq(
       vim.fn.filereadable(config.get().root .. "/alpha.vim"),
       0,
       "a confirmed <C-d> deletes the selection"
     )
-    H.ok(fake.refreshed, "and refreshes the picker")
-    H.eq(#fake.opts.items, 1, "the deleted session is dropped from the open list")
-    H.eq(fake.opts.items[1].name, "beta", "leaving the others")
+    H.eq(#latest().opts.items, 1, "the list opens again without it")
+    H.eq(latest().opts.items[1].name, "beta", "leaving the others")
 
-    -- Nothing selected: a no-op, not a delete-everything -- and no prompt either.
-    selection = {}
-    fake.refreshed = false
+    -- The last one: nothing left to list.
+    n = #fake.calls
+    delete = latest().opts.actions.delete
+    press({ by_name.beta })
+    H.eq(#core.list(), 0, "every session is gone")
+    H.eq(#fake.calls, n, "and no empty list opens")
+
+    fake:restore()
     confirm_questions = {}
-    opts.actions.sessions_delete(fake)
-    H.eq(#confirm_questions, 0, "deleting an empty selection does not even ask")
-    H.falsy(fake.refreshed, "deleting an empty selection does nothing at all")
-    H.eq(#core.list(), 1, "and removes nothing")
-
-    restore()
+    H.ok(core.save("beta"))
   end
 
-  -- ------------------------------------------------------ Telescope backend
+  -- ------------------------------------------------------ the marks menu, on telescope
 
   do
     local no_snacks_again = H.stub("snacks", false)
@@ -243,79 +223,6 @@ return function(H)
         return o
       end,
     })
-
-    picker.pick()
-    H.eq(#built, 1, "telescope is used when snacks is not installed")
-    H.eq(find_calls, 1, "and the picker is opened")
-    H.eq(built[1].prompt_title, "Sessions", "with a title")
-
-    -- The finder's entries --------------------------------------------------
-    local entries = built[1].finder.results
-    H.eq(#entries, 2, "one entry per saved session")
-    local entry = built[1].finder.entry_maker({ name = "beta", current = true })
-    H.eq(entry.display, "* beta", "the current session is marked")
-    H.eq(entry.ordinal, "beta", "and sorts under its own name")
-
-    -- The previewer ---------------------------------------------------------
-    local buf = vim.api.nvim_create_buf(false, true)
-    built[1].previewer.define_preview({ state = { bufnr = buf } }, { value = entries[1] })
-    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-    H.contains(lines[1], "Session: ", "the preview buffer is filled with the session's details")
-    vim.api.nvim_buf_delete(buf, { force = true })
-
-    -- The mappings ----------------------------------------------------------
-    local mapped = {}
-    local attached = built[1].attach_mappings(42, function(mode, lhs, fn)
-      mapped[mode .. lhs] = fn
-    end)
-    H.ok(attached, "attach_mappings keeps telescope's own defaults")
-    H.ok(selected_entry, "<CR> is replaced with a session load")
-    H.ok(mapped["i<C-d>"], "<C-d> is mapped in insert mode")
-    H.ok(mapped["n<C-d>"], "and in normal mode")
-
-    selected_entry()
-    H.eq(closed[#closed], 42, "selecting closes the prompt")
-    H.eq(core.current(), "gamma", "and loads the selected session")
-
-    -- A key before the list is there: nothing is selected yet, and the entry
-    -- of the last picker (beta) is not what the key means.
-    cursor_name = nil
-    confirm_questions = {}
-    mapped["i<C-d>"]()
-    H.eq(#confirm_questions, 0, "an early <C-d> does not ask about the last picker's session")
-    H.eq(#core.list(), 2, "and deletes nothing")
-    H.eq(#built, 1, "the picker stays")
-    selected_entry()
-    H.eq(core.current(), "gamma", "an early <CR> does not load the last picker's session")
-
-    -- Delete, with an explicit multi-selection. A decline asks but deletes
-    -- nothing, though the picker still reopens (the prompt was already
-    -- closed to show the confirmation float).
-    multi = {
-      { value = { name = "beta" } },
-      { value = { name = "gamma" } },
-    }
-    confirm_questions = {}
-    confirm_answer = false
-    mapped["n<C-d>"]()
-    H.eq(#confirm_questions, 1, "<C-d> asks before a multi-select delete too")
-    H.contains(confirm_questions[1], "beta", "naming both selected sessions")
-    H.eq(#core.list(), 2, "and a decline deletes nothing")
-    H.eq(#built, 2, "but the picker reopens either way")
-
-    confirm_answer = true
-    mapped["n<C-d>"]()
-    H.eq(#core.list(), 0, "a confirmed <C-d> deletes every multi-selected session")
-    H.eq(#built, 3, "and reopens the picker on the shortened list")
-
-    -- With nothing multi-selected it falls back to the entry under the cursor,
-    -- which `get_selection` above answers.
-    multi = {}
-    cursor_name = "delta"
-    H.ok(core.save("delta"))
-    mapped["n<C-d>"]()
-    H.eq(#built, 4, "with no multi-selection the picker reopens too")
-    H.eq(#core.list(), 0, "having deleted the entry under the cursor")
 
     -- The marks menu -----------------------------------------------------------
     -- Its keys open a mark: the selected one, and nothing before the list is there.

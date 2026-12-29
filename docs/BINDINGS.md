@@ -96,7 +96,7 @@ One command, `:Session <subcommand>` (built via
 | `:Session save-layout <name>` | Save the current window-split structure only, no buffers/files |
 | `:Session load-layout <name>` | Rebuild a saved window-split layout in the current tab; every pane shows the current buffer |
 | `:LastSession`             | Load the session named "last" (`default_name`) — the snapshot every exit writes (`save_last`), so `nvim +LastSession` works without CLI-arg quoting; with no `last` yet it resolves like a bare `:Session load` |
-| `:SessionLoad`             | Open a session picker with live preview (Snacks.picker or Telescope) — see [Picker Integration](picker.md) |
+| `:SessionLoad`             | Open a session picker with live preview (`lib.nvim.pick`) — see [Picker Integration](picker.md) |
 | `:Session marks [menu [kind]]` | The mark list in a picker or the editable float — see [Marks](marks.md) |
 | `:Session marks add [path] [--front] [--permanent]` | Mark a file (current buffer by default, or for a lone `.`) |
 | `:Session marks remove [path]` | Unmark |

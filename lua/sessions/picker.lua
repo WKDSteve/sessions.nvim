@@ -1,10 +1,8 @@
 ---@module 'sessions.picker'
 ---@brief :SessionLoad — session picker with live preview (buffer list + timestamp
 ---@description
---- + branch, from metadata) and multi-select delete. Backed by
---- Snacks.picker (preferred) or telescope.nvim, whichever is available —
---- neither is a hard dependency; :SessionLoad just errors out with a clear
---- message if neither is installed.
+--- + branch, from metadata) and multi-select delete. The list is that of
+--- `lib.nvim.pick`, so no picker plugin is needed.
 
 ---@class SessionsPicker
 local M = {}
@@ -121,186 +119,71 @@ local function confirm_delete(names, on_answer)
 end
 
 ---@internal
----Snacks.picker backend for M.pick(); no-op (returns false) if snacks.nvim
----or its picker module isn't installed.
----@return boolean handled
-local function pick_snacks()
-  local ok, Snacks = pcall(require, "snacks")
-  if not ok or not Snacks.picker then
-    return false
-  end
-
-  local items = {}
-  for i, it in ipairs(collect()) do
-    items[i] = {
-      idx = i,
-      text = it.name,
-      name = it.name,
-      current = it.current,
-      preview = { text = table.concat(preview_lines(it), "\n") },
-    }
-  end
-
-  Snacks.picker.pick({
+---Open the list; again after a delete, on what is left.
+---@param pick table lib.nvim.pick
+local function open_list(pick)
+  local handle, reason = pick.list({
     title = "Sessions",
-    items = items,
+    items = collect(),
+    key = function(item)
+      return item.name
+    end,
+    text = function(item)
+      return item.name
+    end,
     format = function(item)
       local mark = item.current and "* " or "  "
-      return { { mark .. item.name, item.current and "SnacksPickerSpecial" or "Normal" } }
+      return { { mark .. item.name, item.current and "Special" or "Normal" } }
     end,
-    confirm = function(picker, item)
-      picker:close()
-      if item then
-        load(item.name)
-      end
+    preview = function(item)
+      return { lines = preview_lines(item) }
+    end,
+    on_select = function(item)
+      load(item.name)
     end,
     actions = {
-      sessions_delete = function(picker)
-        local sel = picker:selected({ fallback = true })
-        if #sel == 0 then
-          return
-        end
-        local names = {}
-        for _, it in ipairs(sel) do
-          names[#names + 1] = it.name
-        end
-
-        confirm_delete(names, function(yes)
-          if not yes then
+      delete = {
+        key = "<C-d>",
+        desc = "delete",
+        -- the list closes before the question is asked and opens again on what is left
+        fn = function(sel)
+          local names = {}
+          for _, item in ipairs(sel.items) do
+            names[#names + 1] = item.name
+          end
+          if #names == 0 then
             return
           end
-          local deleted = do_delete(names)
-          if #deleted == 0 then
-            return
-          end
-
-          local kept = {}
-          for _, it in ipairs(picker.opts.items) do
-            if not vim.tbl_contains(deleted, it.name) then
-              kept[#kept + 1] = it
+          confirm_delete(names, function(yes)
+            if yes then
+              do_delete(names)
             end
-          end
-          picker.opts.items = kept
-          picker:refresh()
-        end)
-      end,
-    },
-    win = {
-      input = { keys = { ["<C-d>"] = { "sessions_delete", mode = { "n", "i" } } } },
-      list = { keys = { ["<C-d>"] = "sessions_delete" } },
-    },
-  })
-  return true
-end
-
----@internal
----Telescope.nvim backend for M.pick(); no-op (returns false) if
----telescope.nvim isn't installed.
----@return boolean handled
-local function pick_telescope()
-  local ok = pcall(require, "telescope")
-  if not ok then
-    return false
-  end
-
-  local pickers = require("telescope.pickers")
-  local finders = require("telescope.finders")
-  local conf = require("telescope.config").values
-  local actions = require("telescope.actions")
-  local action_state = require("telescope.actions.state")
-  local previewers = require("telescope.previewers")
-
-  local function open()
-    pickers
-      .new({}, {
-        prompt_title = "Sessions",
-        finder = finders.new_table({
-          results = collect(),
-          entry_maker = function(it)
-            return {
-              value = it,
-              display = (it.current and "* " or "  ") .. it.name,
-              ordinal = it.name,
-            }
-          end,
-        }),
-        sorter = conf.generic_sorter({}),
-        previewer = previewers.new_buffer_previewer({
-          define_preview = function(self, entry)
-            vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, preview_lines(entry.value))
-          end,
-        }),
-        attach_mappings = function(prompt_bufnr, map)
-          -- What is selected in THIS picker, nil until its list is there. action_state.get_selected_entry() is one global
-          -- for all pickers and still names the entry of the last one until then.
-          local function selected_entry()
-            local picker = action_state.get_current_picker(prompt_bufnr)
-            return picker and picker:get_selection()
-          end
-
-          actions.select_default:replace(function()
-            local entry = selected_entry()
-            actions.close(prompt_bufnr)
-            if entry then
-              load(entry.value.name)
+            if #require("sessions.core").list() > 0 then
+              open_list(pick)
             end
           end)
-
-          -- Multi-select toggling (<Tab>/<S-Tab>) uses Telescope's own
-          -- defaults; only the delete action is custom here.
-          local function delete_selected()
-            local picker = action_state.get_current_picker(prompt_bufnr)
-            local sel = picker:get_multi_selection()
-            if #sel == 0 then
-              local cur = selected_entry()
-              if cur then
-                sel = { cur }
-              end
-            end
-            if #sel == 0 then
-              return
-            end
-
-            local names = {}
-            for _, entry in ipairs(sel) do
-              names[#names + 1] = entry.value.name
-            end
-            actions.close(prompt_bufnr)
-            confirm_delete(names, function(yes)
-              if yes then
-                do_delete(names)
-              end
-              open()
-            end)
-          end
-
-          map("i", "<C-d>", delete_selected)
-          map("n", "<C-d>", delete_selected)
-
-          return true
         end,
-      })
-      :find()
+      },
+    },
+  })
+  if not handle then
+    notify().error("the session picker did not open: " .. tostring(reason))
   end
-
-  open()
-  return true
 end
 
----Open the session picker (Snacks.picker preferred, falls back to Telescope).
+---Open the session picker (`lib.nvim.pick`: the engine of pickers.nvim, else lib.nvim's own list).
 ---<CR> loads the selected session; <C-d> deletes the (multi-)selection.
 function M.pick()
   if #require("sessions.core").list() == 0 then
     notify().info("no sessions saved yet")
     return
   end
-  if pick_snacks() then
+  local ok, pick = pcall(require, "lib.nvim.pick")
+  if not ok or type(pick.list) ~= "function" then
+    notify().error(":SessionLoad requires lib.nvim (lib.nvim.pick.list)")
     return
   end
-  if pick_telescope() then
-    return
-  end
-  notify().error(":SessionLoad requires snacks.nvim (with picker) or telescope.nvim")
+  open_list(pick)
 end
 
 return M

@@ -118,16 +118,13 @@ function M.check()
     vim.health.info("which-key not found (optional; keymap `desc` fields still work standalone)")
   end
 
-  local snacks_ok = pcall(require, "snacks")
-  local telescope_ok = pcall(require, "telescope")
-  if snacks_ok then
-    vim.health.ok("snacks.nvim found — :SessionLoad uses Snacks.picker")
-  elseif telescope_ok then
-    vim.health.ok("telescope.nvim found — :SessionLoad uses Telescope")
-  else
-    vim.health.info(
-      "neither snacks.nvim nor telescope.nvim found — :SessionLoad will error until one is installed"
+  local has_pick, pick = pcall(require, "lib.nvim.pick")
+  if has_pick and type(pick.list) == "function" then
+    vim.health.ok(
+      "lib.nvim.pick found — :SessionLoad lists through it (the engine of pickers.nvim, else its own list)"
     )
+  else
+    vim.health.warn("lib.nvim.pick not found — :SessionLoad will error until lib.nvim is updated")
   end
 
   if pcall(require, "fzf-lua") then
