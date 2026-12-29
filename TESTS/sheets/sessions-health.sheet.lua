@@ -37,8 +37,8 @@ return {
     { expect = [[_G.line_with(":SessionLoad registered"):find("OK", 1, true) ~= nil]] },
     { expect = [[_G.line_with("which-key not found") and _G.line_with("fzf-lua not installed")]] },
     {
-      expect = [[_G.line_with("will error until"):find("WARNING", 1, true) == nil]],
-      note = "no picker: info level, not a warning that overstates it",
+      expect = [[_G.line_with("lib.nvim.pick found"):find("OK", 1, true) ~= nil]],
+      note = ":SessionLoad needs no picker plugin",
     },
     { keys = ":tabclose<CR>" },
 

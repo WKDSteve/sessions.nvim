@@ -84,26 +84,18 @@ return function(H)
   -- fresh install actually reports.
   H.ok(reported("info", "ui.nvim not found"), "a missing ui.nvim is an info, not an error")
   H.ok(reported("info", "which-key not found"), "and so is a missing which-key")
-  H.ok(
-    reported("info", "neither snacks.nvim nor telescope.nvim found"),
-    "and a missing picker backend explains what :SessionLoad needs"
-  )
+  H.ok(reported("ok", "lib.nvim.pick found"), ":SessionLoad needs no picker plugin")
+
+  do
+    local undo_pick = H.stub("lib.nvim.pick", {}) -- one from before `list`
+    check()
+    H.ok(reported("warn", "lib.nvim.pick not found"), "an old lib.nvim is said, with what to do")
+    undo_pick()
+  end
 
   -- ---------------------------------------------- optional plugins, present
 
   do
-    local undo_snacks = H.stub("snacks", {})
-    check()
-    H.ok(reported("ok", "snacks.nvim found"), "an installed snacks.nvim is picked up")
-    undo_snacks()
-
-    local undo_telescope = H.stub("telescope", {})
-    local no_snacks = H.stub("snacks", false)
-    check()
-    H.ok(reported("ok", "telescope.nvim found"), "telescope is the fallback backend")
-    no_snacks()
-    undo_telescope()
-
     local undo_kit = H.stub("ui.kit", {})
     check()
     H.ok(reported("ok", "ui.nvim found"), "an installed ui.nvim is picked up")

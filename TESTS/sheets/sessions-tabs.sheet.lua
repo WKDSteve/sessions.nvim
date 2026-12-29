@@ -26,13 +26,13 @@ return {
     { keys = ":Session list<CR>" },
     { expect = [[not _G.noted("tab-test")]], note = "not in :Session list" },
     {
-      lua = [[package.loaded["snacks"] = { picker = { pick = function(o) _G.pick = o end } }]],
+      lua = [[_G.fake = require("lib.nvim.pick").testing.fake()]],
     },
     { keys = ":SessionLoad<CR>" },
     {
       expect = [[#vim.tbl_filter(function(i)
         return i.name == "tab-test"
-      end, _G.pick.items) == 0]],
+      end, _G.fake.calls[#_G.fake.calls].opts.items) == 0]],
       note = "not in the picker",
     },
 

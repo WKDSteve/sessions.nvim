@@ -288,14 +288,12 @@ return function(H)
   -- recorder like everything else in this file, not a `vim.notify` monkeypatch.
 
   do
-    local no_snacks = H.stub("snacks", false)
-    local no_telescope = H.stub("telescope", false)
+    local fake = require("lib.nvim.pick").testing.fake()
     local before = #said
     vim.cmd("SessionLoad")
-    H.eq(#said - before, 1, ":SessionLoad goes to the picker")
-    H.contains(last(), "requires snacks.nvim", "which says what it needs")
-    no_snacks()
-    no_telescope()
+    H.eq(#fake.calls, 1, ":SessionLoad goes to the picker")
+    H.eq(#said - before, 0, "which says nothing")
+    fake:restore()
   end
 
   -- --------------------------------------------------------------- toggle-track
