@@ -1326,7 +1326,12 @@ return function(H)
       H.eq(vim.fn.expand("%:t"), "literal.txt", label .. ": the session is back")
       H.ok(seen.this ~= nil, label .. ": SessionLoadPost ran")
       H.eq(seen.this, vim.v.this_session, label .. ": v:this_session is set by then, and stays")
-      H.eq(seen.sourced, seen.this, label .. ": the script ran under that name")
+      -- Neovim 0.13 on Windows: the name of a sourced file has `/`, v:this_session `\`
+      H.eq(
+        vim.fs.normalize(seen.sourced, { expand_env = false }),
+        vim.fs.normalize(seen.this, { expand_env = false }),
+        label .. ": the script ran under that name"
+      )
       if not case.relative then
         H.eq(vim.fn.filereadable(seen.this), 1, label .. ": v:this_session is a file")
         H.eq(vim.fs.basename(seen.this), case.name .. ".vim", label .. ": ...the stored one")
