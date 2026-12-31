@@ -1477,6 +1477,10 @@ function M.load(name)
     return false, err
   end
   _half_loaded = nil
+  -- Neovim 0.11 names the opened file (`"a.txt" 1L, 3B`). A message of ours after it does not fit into 'cmdheight' 1,
+  -- and `nvim "+Session load <name>"` stopped at "Press ENTER". Drawn here, before anything below has a word to say:
+  -- the next message takes the place of that line (`:messages` keeps it).
+  vim.cmd.redraw()
   _strayed = strayed and si.name or nil
   if strayed then
     require("sessions.util.notify").create("[sessions]").warn(

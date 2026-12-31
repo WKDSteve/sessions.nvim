@@ -91,6 +91,16 @@ return function(H)
 
   vim.cmd("Session load alpha")
   H.contains(last(), "info: loaded: ", "loading reports the file it sourced")
+  do
+    -- The full path does not fit into one line of 80 columns, and the start stopped at "Press ENTER".
+    local load = core.load
+    core.load = function()
+      return true, vim.fn.expand("~") .. "/sessions/alpha.vim"
+    end
+    vim.cmd("Session load alpha")
+    core.load = load
+    H.contains(last(), "info: loaded: ~", "the path is named from the home directory")
+  end
   H.eq(core.current(), "alpha", "and the session is active")
 
   vim.cmd("Session load no-such-session")

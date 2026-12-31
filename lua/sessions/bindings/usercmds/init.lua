@@ -140,7 +140,8 @@ local function do_load(name)
   local ok, res, hidden, stale = require("sessions.core").load(name)
   if ok then
     if not require("sessions.chip").is_active() then
-      n().info("loaded: " .. (res or "?"))
+      -- `~`: the full path below the default root is wider than the command line of a terminal with 80 columns.
+      n().info("loaded: " .. (res and vim.fn.fnamemodify(res, ":~") or "?"))
     end
     if hidden and #hidden > 0 then
       n().info("hidden (unsaved): " .. table.concat(hidden, ", "))

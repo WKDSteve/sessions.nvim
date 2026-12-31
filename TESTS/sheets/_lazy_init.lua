@@ -73,9 +73,9 @@ if tree then
   vim.o.ruler = false
   vim.env.TESTING_TRUST = "1"
 else
-  -- As in a config: more messages than fit stop the start. Without ui.nvim the toast is a message, and Neovim 0.11
-  -- names the opened file in a second one.
-  vim.o.cmdheight = mode == "startup-no-ui" and 2 or 1
+  -- As in a config: more messages than fit stop the start at "Press ENTER". Without ui.nvim the toast is a message,
+  -- and Neovim 0.11 names the opened file in one of its own.
+  vim.o.cmdheight = 1
 end
 
 ---What the stand-in for a notification plugin got: `{ text }`.

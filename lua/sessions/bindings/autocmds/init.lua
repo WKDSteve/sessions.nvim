@@ -167,7 +167,7 @@ function M.enable()
         local ok, path, _, stale = core.load(name)
         if ok then
           if not require("sessions.chip").is_active() then
-            n.info("autoloaded: " .. (path or ""))
+            n.info("autoloaded: " .. vim.fn.fnamemodify(path or "", ":~"))
           end
           if stale and #stale > 0 then
             n.warn("dropped (file no longer exists): " .. table.concat(stale, ", "))
