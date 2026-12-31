@@ -248,6 +248,31 @@ return function(H)
   H.eq(#vim.api.nvim_list_tabpages(), tabs_before + 1, "in a new tab")
   vim.cmd("tabclose")
 
+  -- a message wider than the command line stops at "Press ENTER"
+  do
+    local load, load_tab, columns = core.load, core.load_tab, vim.o.columns
+    local path = vim.fn.expand("~") .. "/a-folder/" .. ("sub-folder/"):rep(4) .. "work.vim"
+    local long = vim.fn.expand("~") .. "/sessions/" .. ("long-näme-"):rep(12) .. "end.vim"
+    vim.o.columns = 60
+    for _, case in ipairs({ { path, "work.vim" }, { long, "end.vim" } }) do
+      core.load = function()
+        return true, case[1]
+      end
+      core.load_tab = core.load
+      for cmd, label in pairs({ load = "loaded: ", ["load-tab"] = "tab session loaded: " }) do
+        vim.cmd("Session " .. cmd .. " work")
+        local text = last():gsub("^info: ", "[sessions] ")
+        H.contains(text, "[sessions] " .. label, cmd .. " reports")
+        H.ok(
+          vim.fn.strdisplaywidth(text) <= vim.v.echospace,
+          cmd .. " fits into one line: " .. text
+        )
+        H.eq(text:sub(-#case[2]), case[2], cmd .. " keeps the end of the name")
+      end
+    end
+    core.load, core.load_tab, vim.o.columns = load, load_tab, columns
+  end
+
   vim.cmd("Session load-tab nope")
   H.contains(last(), "error: tab session load failed: ", "and reports a missing one")
 

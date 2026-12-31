@@ -415,10 +415,18 @@ return function(H)
   })
   setup({ autoload = true, autosave = true })
   load_module().enable()
+  local columns = vim.o.columns
+  vim.o.columns = 40
   vim.api.nvim_exec_autocmds("VimEnter", {})
+  local room = vim.v.echospace
+  vim.o.columns = columns
   H.eq(core.current(), "autoloaded", "VimEnter autoloads the remembered session")
   H.eq(#loaded_notices, 1, "and says so once")
   H.contains(loaded_notices[1], "autoloaded: ", "naming what it restored")
+  H.ok(
+    vim.fn.strdisplaywidth("[sessions] " .. loaded_notices[1]) <= room,
+    "in one line of the command line: " .. loaded_notices[1]
+  )
 
   -- ------------------------------------------------------- autoload = "ask"
 

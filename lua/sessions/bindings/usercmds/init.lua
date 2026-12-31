@@ -140,8 +140,7 @@ local function do_load(name)
   local ok, res, hidden, stale = require("sessions.core").load(name)
   if ok then
     if not require("sessions.chip").is_active() then
-      -- `~`: the full path below the default root is wider than the command line of a terminal with 80 columns.
-      n().info("loaded: " .. (res and vim.fn.fnamemodify(res, ":~") or "?"))
+      n().info("loaded: " .. require("sessions.util.shown_path")("loaded: ", res))
     end
     if hidden and #hidden > 0 then
       n().info("hidden (unsaved): " .. table.concat(hidden, ", "))
@@ -445,7 +444,8 @@ function M.enable()
         run = function(ctx)
           local ok, res, stale = require("sessions.core").load_tab(ctx.args.name)
           if ok then
-            n().info("tab session loaded: " .. (res or "?"))
+            local label = "tab session loaded: "
+            n().info(label .. require("sessions.util.shown_path")(label, res))
             require("sessions.chip").refresh()
             if stale and #stale > 0 then
               n().warn("dropped (file no longer exists): " .. table.concat(stale, ", "))

@@ -1586,6 +1586,7 @@ function M.load_tab(name)
     return false, err
   end
   _current, _current_custom = active, custom
+  vim.cmd.redraw() -- see M.load(): the line with the opened file makes room for the next message
   require("sessions.util.loaded").mark("tab", path) -- the new tab
 
   -- Scoped to this tab: unlike M.load, load_tab promises every other tab

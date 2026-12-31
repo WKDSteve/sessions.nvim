@@ -67,8 +67,9 @@ local steps = {
   {
     lua = SEEN .. [[_G.repo("myrepo")
     vim.cmd.edit("a.txt")
-    vim.cmd("Session save main")]],
-    note = "a saved session `main`",
+    vim.cmd("Session save main")
+    vim.cmd("Session save-tab work")]],
+    note = "a saved session `main` and a saved tab `work`",
   },
   { expect = [[_G.stored("main.vim")]] },
 }
@@ -102,6 +103,25 @@ for i = 1, #modes do
   for j = 1, #more do
     steps[#steps + 1] = more[j]
   end
+end
+
+-- the same for a tab snapshot, without ui.nvim
+local tab = {
+  {
+    restart = true,
+    args = { "--cmd", "let g:sheet_lazy = 'startup-no-ui'", "+Session load-tab work" },
+    note = "nvim +Session load-tab work, without ui.nvim",
+  },
+  { lua = SEEN .. "_G.first = _G.seen()", note = "what a person sees first" },
+  { expect = [[_G.same(_G.shown(), { "a.txt" })]], note = "the tab is loaded" },
+  { expect = [[_G.only_prefixed(_G.first)]], note = "nothing without [sessions]" },
+  {
+    expect = [[_G.has(table.concat(_G.first, " / "), "[sessions] tab session loaded: ")]],
+    note = "and the load was shown",
+  },
+}
+for j = 1, #tab do
+  steps[#steps + 1] = tab[j]
 end
 
 return {
