@@ -913,6 +913,91 @@ local function has_restorable_buffer()
 end
 
 ---@internal
+---The names with a `\` in them that a session can mention (buffers, the arguments among them, and working
+---directories), by what `:mksession` makes of them.
+---@return table<string, string>
+local function backslash_names()
+  local names, plain = {}, {}
+  ---@param name string
+  local function add(name)
+    if name:find("\\", 1, true) then
+      names[name:gsub("\\", "/")] = name
+    else
+      plain[name] = true
+    end
+  end
+  for _, b in ipairs(api.nvim_list_bufs()) do
+    add(api.nvim_buf_get_name(b))
+  end
+  add(fn.getcwd(-1, -1))
+  for _, tab in ipairs(api.nvim_list_tabpages()) do
+    local tabnr = api.nvim_tabpage_get_number(tab)
+    add(fn.getcwd(-1, tabnr))
+    for winnr = 1, fn.tabpagewinnr(tabnr, "$") do
+      add(fn.getcwd(winnr, tabnr))
+    end
+  end
+  -- `a\b` beside an open `a/b`: the script does not say which of the two a line means.
+  for name in pairs(plain) do
+    names[name] = nil
+  end
+  return names
+end
+
+---@internal
+---`:mksession` writes each `\` in a name as a `/`. Where it is no separator, `a\b.txt` became `b.txt` in a folder `a`,
+---and a load dropped it as a file that is gone. The names are put back.
+---@param content string  A session as `:mksession` wrote it
+---@param path string  The file it was written to
+---@return string
+local function restore_backslashes(content, path)
+  if fn.has("win32") == 1 then
+    return content
+  end
+  local names = backslash_names()
+  if not next(names) then
+    return content
+  end
+  local base = fn.getcwd(-1, -1):gsub("\\", "/")
+  return (
+    content:gsub("[^\n]+", function(line)
+      if line:find('exe "cd " . escape(expand("<sfile>:p:h")', 1, true) == 1 then -- `sesdir`
+        base = fn.fnamemodify(path, ":p:h"):gsub("\\", "/")
+        return nil
+      end
+      local head, spelled, tail = split_path(line)
+      if not head then
+        return nil
+      end
+      local name = unescape(spelled)
+      if head == "cd " then
+        base = name
+      end
+      local real = names[name] or names[vim.fs.joinpath(base, name)]
+      if not real then
+        return nil
+      end
+      -- From the end, where both are the same length: in front there may be a `~`, or a folder left out.
+      local parts = {}
+      for part in spelled:gmatch("\\?.") do
+        parts[#parts + 1] = part
+      end
+      for back = 0, math.min(#parts, #real) - 1 do
+        if parts[#parts - back] == "/" and real:sub(#real - back, #real - back) == "\\" then
+          parts[#parts - back] = "\\\\"
+        end
+      end
+      local restored = table.concat(parts)
+      -- `if bufexists(...) | buffer <name> | else | edit <name>` has it in the head as well
+      head = head:gsub(vim.pesc(spelled), function()
+        return restored
+      end)
+      return head .. restored .. tail
+    end)
+  )
+end
+
+---@internal
 --- `:mksession!` empties its target before it writes, so a full disk or a crash in the middle left half a
 --- session where a good one had been. The file is written beside the target and put in its place when it is
 --- whole, `relative_paths` included. Beside it, not in the temporary directory: with `sesdir` in
@@ -938,6 +1023,15 @@ local function write_session(path, cwd)
     vim.cmd.mksession,
     { args = { tmp }, bang = true, magic = LITERAL, mods = { noautocmd = true } }
   )
+  if ok then
+    local written
+    written, err = require("lib.nvim.fs.read")(tmp)
+    ok = written ~= nil
+    local restored = written and restore_backslashes(written, tmp)
+    if restored ~= written then
+      ok, err = require("lib.nvim.fs.write.atomic")(tmp, restored --[[@as string]])
+    end
+  end
   if ok and require("sessions.config").cfg.relative_paths then
     local rel_ok, rel_err = require("sessions.portable").make_relative(tmp, cwd)
     if not rel_ok then

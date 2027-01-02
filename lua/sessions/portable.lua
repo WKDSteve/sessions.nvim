@@ -28,10 +28,14 @@ end
 ---How `:mksession` spells a path in a command: a space, `%`, `#` and the like behind a backslash. lib.nvim's
 ---substitution is one of plain text and knows nothing of that: a session saved below `my project` kept the whole path
 ---of its machine, and one loaded below `50%` got a `:cd` that expands the `%`.
+---A `\` is a separator on Windows only; elsewhere it is a part of the name (see `restore_backslashes` in core).
 ---@param path string
 ---@return string
 local function command_spelling(path)
-  return vim.fn.fnameescape((path:gsub("\\", "/")))
+  if vim.fn.has("win32") == 1 then
+    path = path:gsub("\\", "/")
+  end
+  return vim.fn.fnameescape(path)
 end
 
 ---@internal
@@ -174,6 +178,9 @@ function M.make_relative(session_path, cwd)
     if not ok then
       return false, err
     end
+  end
+  if cwd:find("\\", 1, true) and vim.fn.has("win32") ~= 1 then
+    return true -- lib.nvim reads the `\` as a separator: that is another folder
   end
   return portable.make_file(session_path, roots(cwd))
 end
