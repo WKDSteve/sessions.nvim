@@ -36,7 +36,7 @@ require("sessions").setup({
   root_remap = {},
 
   -- Auto-load the contextual session when Neovim starts without arguments (`nvim .` counts as one;
-  -- `-t <tag>` and `-q <errors>` open a file as well).
+  -- `-t <tag>`, `-q <errors>` and text from stdin, `cmd | nvim -`, do not).
   -- Set to "ask" to show a floating y/n prompt before loading instead of
   -- loading silently. A yes after the directory has changed restores nothing;
   -- a warning names the :Session load command.

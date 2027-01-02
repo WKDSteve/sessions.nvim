@@ -107,7 +107,7 @@ function M.float_confirm(question, callback)
 end
 
 ---@internal
----Whether Neovim was started for files (`nvim README`, `nvim -t <tag>`, `nvim -q <errors>`). A directory (`nvim .`) opens the project, as a bare `nvim` does.
+---Whether Neovim was started for files (`nvim README`, `nvim -t <tag>`, `nvim -q <errors>`) or text (`nvim -`). A directory (`nvim .`) opens the project, as a bare `nvim` does.
 ---@return boolean
 local function started_for_file()
   if require("sessions.util.jump_start")() then
@@ -138,6 +138,8 @@ function M.enable()
 
   require("sessions.chip").ensure_mounted()
 
+  local file_start = started_for_file()
+
   local aug = autocmd_ok and autocmd.group("SessionsNvim", true)
     or api.nvim_create_augroup("SessionsNvim", { clear = true })
 
@@ -156,10 +158,22 @@ function M.enable()
     desc = "sessions.nvim: forget the tracked current session on :cd",
   })
 
+  -- `cmd | nvim` reads the text without a `-`, so `v:argv` does not show it.
+  local stdin_read = false
+  if cfg.autoload or cfg.autosave then
+    create_autocmd("StdinReadPre", function()
+      stdin_read, file_start = true, true
+    end, {
+      group = aug,
+      desc = "sessions.nvim: text from stdin is no start for the project",
+      once = true,
+    })
+  end
+
   if cfg.autoload then
     create_autocmd("VimEnter", function()
-      -- Only autoload when Neovim starts without explicit file arguments, and not at a tag or an error.
-      if fn.argc(-1) ~= 0 or require("sessions.util.jump_start")() then
+      -- Only autoload when Neovim starts without explicit file arguments, and not at a tag, an error or text from stdin.
+      if fn.argc(-1) ~= 0 or stdin_read or require("sessions.util.jump_start")() then
         return
       end
 
@@ -218,7 +232,6 @@ function M.enable()
   end
 
   if cfg.autosave then
-    local file_start = started_for_file()
     create_autocmd("VimLeavePre", function()
       local an = cfg.autosave_name
       if an == true then
