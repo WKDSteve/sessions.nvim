@@ -21,6 +21,23 @@
 
 local M = {}
 
+---@internal
+---With 'cmdheight' 0 Neovim stops at "Press ENTER" after any message of its start, `nvim "+Session load <name>"` for
+---one. Once it is up, a message that fits into the line does not stop it: until then `say` waits.
+---@param say fun(msg: string, opts?: table)
+---@return fun(msg: string, opts?: table)
+local function after_start(say)
+  return function(msg, opts)
+    if vim.v.vim_did_enter == 0 and vim.o.cmdheight == 0 then
+      vim.schedule(function()
+        say(msg, opts)
+      end)
+      return
+    end
+    say(msg, opts)
+  end
+end
+
 ---Builds a notifier for `prefix` (e.g. "[sessions]", "[sessions.marks]").
 ---Delivers via `lib.nvim.notify.popup` (toast + history, tagged
 ---`source = "sessions"` so `:Lib notify history sessions` covers every
@@ -29,19 +46,25 @@ local M = {}
 ---@return table notifier info/warn/error(msg, opts?)
 function M.create(prefix)
   local ok, lib = pcall(require, "lib.nvim.notify")
+  local base
   if ok then
-    return lib.create(prefix, { popup = true, source = "sessions" })
+    base = lib.create(prefix, { popup = true, source = "sessions" })
+  else
+    local function plain(level)
+      return function(msg, opts)
+        vim.notify(prefix .. " " .. msg, level, opts)
+      end
+    end
+    base = {
+      info = plain(vim.log.levels.INFO),
+      warn = plain(vim.log.levels.WARN),
+      error = plain(vim.log.levels.ERROR),
+    }
   end
   return {
-    info = function(msg, opts)
-      vim.notify(prefix .. " " .. msg, vim.log.levels.INFO, opts)
-    end,
-    warn = function(msg, opts)
-      vim.notify(prefix .. " " .. msg, vim.log.levels.WARN, opts)
-    end,
-    error = function(msg, opts)
-      vim.notify(prefix .. " " .. msg, vim.log.levels.ERROR, opts)
-    end,
+    info = after_start(base.info),
+    warn = after_start(base.warn),
+    error = after_start(base.error),
   }
 end
 
