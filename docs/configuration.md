@@ -35,7 +35,8 @@ require("sessions").setup({
   -- A key below the home directory of another machine only matches when written with `~`.
   root_remap = {},
 
-  -- Auto-load the contextual session when Neovim starts without arguments (`nvim .` counts as one).
+  -- Auto-load the contextual session when Neovim starts without arguments (`nvim .` counts as one;
+  -- `-t <tag>` and `-q <errors>` open a file as well).
   -- Set to "ask" to show a floating y/n prompt before loading instead of
   -- loading silently. A yes after the directory has changed restores nothing;
   -- a warning names the :Session load command.

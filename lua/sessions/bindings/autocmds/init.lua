@@ -107,9 +107,12 @@ function M.float_confirm(question, callback)
 end
 
 ---@internal
----Whether Neovim was started for files (`nvim README`). A directory (`nvim .`) opens the project, as a bare `nvim` does.
+---Whether Neovim was started for files (`nvim README`, `nvim -t <tag>`, `nvim -q <errors>`). A directory (`nvim .`) opens the project, as a bare `nvim` does.
 ---@return boolean
 local function started_for_file()
+  if require("sessions.util.jump_start")() then
+    return true
+  end
   -- `v:argf` is the command line; the argument list changes (`:args`, `%argdel` in a session). An older Neovim has
   -- only that one: hence read while the plugin is set up.
   local files = vim.v.argf
@@ -155,8 +158,8 @@ function M.enable()
 
   if cfg.autoload then
     create_autocmd("VimEnter", function()
-      -- Only autoload when Neovim starts without explicit file arguments.
-      if fn.argc(-1) ~= 0 then
+      -- Only autoload when Neovim starts without explicit file arguments, and not at a tag or an error.
+      if fn.argc(-1) ~= 0 or require("sessions.util.jump_start")() then
         return
       end
 

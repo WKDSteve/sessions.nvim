@@ -173,7 +173,8 @@ Default values (pass to setup(opts)): >lua
     root_remap = {},
 
     -- Auto-load the contextual session when Neovim starts without arguments
-    -- (`nvim .` counts as one).
+    -- (`nvim .` counts as one; `-t <tag>` and `-q <errors>` open a file as
+    -- well).
     -- Set to "ask" to show a floating y/n prompt before loading instead of
     -- loading silently. A yes after the directory has changed restores nothing;
     -- a warning names the :Session load command.
@@ -190,7 +191,7 @@ Default values (pass to setup(opts)): >lua
     --   false  -- no autosave despite autosave = true.
     -- On exit the folder is that of the editor (|:cd|), not one the current
     -- tab or window has for itself (|:tcd|, |:lcd|).
-    -- Started for a file (`nvim README`), Neovim overwrites no existing
+    -- Started for a file (`nvim README`, `-t`, `-q`), Neovim overwrites no existing
     -- session on exit, unless it was loaded or saved in that Neovim.
     autosave_name = true,
 
